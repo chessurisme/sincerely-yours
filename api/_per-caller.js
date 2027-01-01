@@ -15,7 +15,7 @@ import { fetchWithDeadline } from "../src/services/request.js";
 const seen = new Map();
 
 /** Each feature's share of the shared daily ceiling (together, 1). */
-export const POOL_SHARE = { summarize: 0.35, feelings: 0.2, firecrawl: 0.1, transcript: 0.1, surprise: 0.1, share: 0.1, marker: 0.05 };
+export const POOL_SHARE = { summarize: 0.35, chat: 0.15, feelings: 0.05, firecrawl: 0.1, transcript: 0.1, surprise: 0.1, share: 0.1, marker: 0.05 };
 const OTHER_SHARE = 0.05;
 
 /** A feature's pool for the day, out of `total` for all of them; at least one call. */
@@ -38,11 +38,11 @@ export function callerOf(req) {
 
 /**
  * Counts one call for `req`'s caller under `name`; false once they're past
- * `perDay` today (UTC).
+ * `perDay` today (UTC). `who`: who is counted, when it is an account and not an address.
  */
-export async function allowCall(name, req, perDay) {
+export async function allowCall(name, req, perDay, who = callerOf(req)) {
 	const day = new Date().toISOString().slice(0, 10);
-	const caller = createHash("sha256").update(callerOf(req)).digest("hex");
+	const caller = createHash("sha256").update(who).digest("hex");
 	const k = `${day}:${name}:${caller}`;
 	// Upstash added from Vercel's Storage or Marketplace names them KV_REST_API_*
 	// (never the read-only token: counting has to write).
@@ -72,9 +72,9 @@ export async function allowCall(name, req, perDay) {
 }
 
 /** Write a structured response without spending provider credit on failure. */
-export async function checkQuota(name, req, res, perDay) {
+export async function checkQuota(name, req, res, perDay, who) {
 	try {
-		if (await allowCall(name, req, perDay)) return true;
+		if (await allowCall(name, req, perDay, who)) return true;
 		res.setHeader("Retry-After", "60");
 		res.status(429).json({ error: "daily_limit", retryAfter: 60 });
 	} catch (_) { res.status(503).json({ error: "quota_unavailable" }); }

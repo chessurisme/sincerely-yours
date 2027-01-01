@@ -6,15 +6,15 @@
 import { cleanEmotions, MAX_EMOTIONS, MOODS } from "../src/config/emotions.js";
 import { PRIVATE_TAGS_NOTE, withoutPrivateTags } from "../src/models/private-cards.js";
 import { aiHasRoom, aiName, aiReady, askJson } from "./_ai.js";
+import { chat } from "./_chat.js";
 import { checkQuota } from "./_per-caller.js";
 import { ALLOWED_ORIGIN } from "./_origin.js";
+import { readPictures } from "./_pictures.js";
 
 const PER_CALLER_DAY = 150; // summaries one caller may ask for a day (api/_per-caller.js)
 const MAX_TEXT = 12000; // characters of the card's text
 const MAX_LYRICS = 6000; // characters of a music card's lyrics (src/models/lyrics-for-ai.js)
 const MUSIC = ["music", "album", "playlist"];
-const MAX_PICTURES = 6; // the same as the app sends (src/services/link-cards/summarize.js)
-const MAX_PICTURE = 1024 * 1024; // characters of one picture's data: address
 
 // Card types whose summary has a plot beside it.
 const STORIES = ["book", "movies"];
@@ -185,16 +185,13 @@ export default async function handler(req, res) {
 
 	const b = readBody(req);
 	const type = str(b.type, 30);
+	if (type === "chat") return chat(req, res, b);
 	if (type === "quote") return quoteAuthor(req, res, str(b.text, 1500).trim());
 	const title = str(b.title, 500).trim();
 	const text = str(b.text, MAX_TEXT).trim();
 	const details = str(b.details, 2000).trim();
 	const lyrics = MUSIC.includes(type) ? str(b.lyrics, MAX_LYRICS).trim() : "";
-	const pictures = (Array.isArray(b.pictures) ? b.pictures : [])
-		.slice(0, MAX_PICTURES)
-		.map((p) => /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(typeof p === "string" && p.length <= MAX_PICTURE ? p : ""))
-		.filter(Boolean)
-		.map((m) => ({ mimeType: m[1], data: m[2] }));
+	const pictures = readPictures(b.pictures);
 	const pieces = readPieces(b.pieces, pictures);
 	if (type === "caption") return captionPictures(req, res, pictures, pieces);
 	if (!title && !text && !lyrics && !pictures.length) return res.status(400).json({ error: "nothing_to_read" });

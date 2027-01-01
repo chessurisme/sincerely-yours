@@ -1,0 +1,97 @@
+// Asks Orbit: sends a question with the cards picked for the chat, its notes and
+// its last messages, and keeps when the day's messages run out. The server's part:
+// api/_chat.js. Loaded with the chat.
+import { logAiCall } from "../models/ai-history.js";
+import { db } from "../models/db.js";
+import { chatCards, MAX_CARDS, sentTurns } from "../models/orbit-chats.js";
+import { cardForOrbit, mayAsk, picturesForOrbit } from "../models/orbit-words.js";
+import { report } from "../models/problems.js";
+import { state } from "../models/state.js";
+import { picturesMayGo } from "./ai-gate.js";
+import { blobOf } from "./fill-card.js";
+import { getAccessToken } from "./google/auth.js";
+import { smallPictures } from "./link-cards/summarize.js";
+
+const REST_KEY = "orbitRest"; // until when, on this device
+const GIVE_UP = 90000; // ms: with no answer by then, the message goes back in the box
+const SHORT_WAIT = 120; // seconds: a busy minute is said, not slept through
+
+/** When Orbit wakes up, in ms; 0 when it is awake. */
+export async function restsUntil() {
+	const until = Number(await db.getSetting(REST_KEY, 0).catch(() => 0)) || 0;
+	return until > Date.now() ? until : 0;
+}
+
+async function rest(until) {
+	await db.setSetting(REST_KEY, until).catch((e) => report("When Orbit is back could not be saved", e, { level: "warn", part: "AI" }));
+	return until;
+}
+
+/** The server counts a day in UTC (api/_per-caller.js), so that is when a new one starts. */
+const newDay = () => new Date().setUTCHours(24, 0, 0, 0);
+
+/**
+ * Asks. `chat` is the chat so far (null for a new one), `cards` the IDs picked for this
+ * message. Resolves { status: "ok", answer, notes } or { status: "needs_sign_in" |
+ * "needs_age" | "offline" | "busy" | "resting" (with `until`) | "not_here" | "nokey" | "failed" }.
+ */
+export async function askOrbit({ question, cards, chat }) {
+	let token;
+	try {
+		token = await getAccessToken();
+	} catch (e) {
+		if (e?.message === "needs_sign_in") return { status: "needs_sign_in" };
+		report("Orbit could not check who is signed in", e, { level: "warn", part: "AI" });
+		return { status: navigator.onLine ? "failed" : "offline" };
+	}
+	// The person's own words and pictures: past the age check first (COPPA).
+	if (!(await picturesMayGo())) return { status: "needs_age" };
+
+	// As the cards are now: one made private or blocked from the AI since it was picked stays home.
+	const notes = [...new Set([...chatCards(chat), ...cards])].map((id) => state.notes.find((n) => n.id === id)).filter(mayAsk).slice(0, MAX_CARDS);
+	const blobs = (await Promise.all(picturesForOrbit(notes).map(blobOf))).filter(Boolean);
+	const pictures = await smallPictures(blobs);
+	const body = {
+		type: "chat",
+		question,
+		today: new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" }),
+		cards: notes.map(cardForOrbit),
+		pictures,
+		notes: chat?.notes || [],
+		turns: sentTurns(chat),
+	};
+	const log = (result, res, data) =>
+		logAiCall({
+			what: "chat",
+			card: question.slice(0, 80) || "A card",
+			provider: data?.provider || "",
+			// The cards by name only: their words are in the cards, and a hundred copies would fill the backup.
+			sent: { type: "chat", text: question, details: body.cards.map((c) => c.title || c.kind).join("\n") },
+			got: data?.answer ? { answer: data.answer } : null,
+			result,
+			status: res?.status,
+			reason: data?.error,
+		});
+
+	let res;
+	try {
+		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body), signal: AbortSignal.timeout(GIVE_UP) });
+	} catch (e) {
+		report("Orbit could not be reached", e, { level: "warn", part: "AI" });
+		const late = e?.name === "TimeoutError";
+		log(late ? "failed" : "offline");
+		return { status: late ? "failed" : "offline" };
+	}
+	const data = await res.json().catch(() => ({}));
+	if (res.ok && typeof data.answer === "string" && data.answer) {
+		log("ok", res, data);
+		return { status: "ok", answer: data.answer, notes: data.notes };
+	}
+	if (res.status === 401) return { status: "needs_sign_in" };
+	if (res.status === 451) return { status: "not_here" };
+	log(res.status === 429 ? "busy" : data.error === "not_configured" ? "nokey" : "failed", res, data);
+	if (data.error === "daily_limit") return { status: "resting", until: await rest(newDay()) };
+	if (res.status === 429 && data.retryAfter > SHORT_WAIT) return { status: "resting", until: await rest(Date.now() + data.retryAfter * 1000) };
+	if (res.status === 429) return { status: "busy" };
+	return { status: data.error === "not_configured" ? "nokey" : "failed" };
+}

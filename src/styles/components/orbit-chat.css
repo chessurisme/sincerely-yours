@@ -1,0 +1,424 @@
+/* Orbit's chat (views/orbit/chat.js): the whole screen on a phone, a small window
+   at the bottom left on a computer. Under sheets (40), toasts and menus. */
+.orbit-chat {
+	position: fixed;
+	inset: 0;
+	z-index: 36;
+	display: flex;
+	flex-direction: column;
+	padding: var(--safe-t) 0 var(--safe-b);
+	background: var(--glass-world);
+	color: var(--ink);
+	animation: orbit-chat-in var(--t-menu) var(--ease-out);
+}
+.orbit-chat:focus {
+	outline: none;
+}
+@keyframes orbit-chat-in {
+	from {
+		opacity: 0;
+		translate: 0 12px;
+	}
+}
+@media (min-width: 1024px), (min-width: 700px) and (hover: hover) and (pointer: fine) {
+	.orbit-chat {
+		inset: auto auto calc(var(--gutter) + var(--safe-b)) calc(var(--side-w) + var(--gutter));
+		width: 400px;
+		height: min(660px, 100dvh - 72px);
+		padding: 0;
+		border-radius: var(--r-glass);
+		overflow: clip;
+		background: rgb(var(--glass-rgb) / 0.86);
+		-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+		backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+		box-shadow: var(--glass-bevel), var(--glass-shadow);
+	}
+}
+.orbit-chat [hidden],
+.orbit-chat[hidden] {
+	display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	.orbit-chat {
+		animation: none;
+	}
+}
+
+/* The top: one slim row, so the messages get the room. */
+.orbit-chat__top {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	height: 72px;
+	padding: 0 10px;
+	border-bottom: 1px solid var(--line);
+}
+.orbit-chat .iconbtn {
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+}
+.orbit-chat .iconbtn[aria-pressed="true"] {
+	background: var(--menu-active);
+}
+.orbit-chat__me {
+	flex: none;
+	width: 64px;
+	height: 64px;
+	padding: 0;
+	border-radius: 50%;
+}
+.orbit-chat .orbit {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+.orbit-chat__who {
+	flex: 1;
+	min-width: 0;
+	padding-left: 6px;
+}
+.orbit-chat__who h2 {
+	font: 600 var(--fs-heading) / var(--lh-title) var(--f-serif);
+	color: var(--black);
+}
+.orbit-chat__mood {
+	font-size: var(--fs-label);
+	line-height: var(--lh-ui);
+	color: var(--gray);
+}
+
+.orbit-chat__view {
+	position: relative; /* the words only a screen reader hears stay inside what scrolls */
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: var(--sp-md);
+}
+.orbit-chat__hello {
+	margin: auto;
+	padding: var(--sp-lg) var(--sp-md);
+	text-align: center;
+	color: var(--gray);
+}
+
+/* Messages */
+.orbit-chat__talk {
+	display: flex;
+	flex-direction: column;
+	gap: var(--sp-md);
+	line-height: var(--lh-body);
+}
+.orbit-chat__talk:focus-visible {
+	outline: 2px solid var(--teal);
+	outline-offset: -3px;
+}
+.orbit-chat__turn {
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+.orbit-chat__turn--me {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: var(--sp-xs);
+}
+.orbit-chat__said {
+	max-width: 85%;
+	padding: 8px 14px;
+	border-radius: 18px 18px 4px 18px;
+	background: var(--teal-fill);
+	color: #fff; /* on the teal fill in both themes, as on a switch */
+}
+.orbit-chat__answer > * + * {
+	margin-top: var(--sp-xs);
+}
+.orbit-chat__answer :is(ul, ol) {
+	padding-left: 1.3em;
+}
+.orbit-chat__answer ul {
+	list-style: disc;
+}
+.orbit-chat__answer ol {
+	list-style: decimal;
+}
+.orbit-chat__trouble {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--sp-sm);
+	padding: 10px 14px;
+	border-radius: 14px;
+	background: var(--sand);
+}
+.orbit-chat__text-btn {
+	flex: none;
+	min-height: 40px;
+	padding: 0 14px;
+	border-radius: var(--r-pill);
+	font-weight: 500;
+	color: var(--teal);
+}
+.orbit-chat__trouble .orbit-chat__text-btn {
+	background: var(--ink);
+	color: var(--cream);
+}
+.orbit-chat__notes {
+	flex: none;
+	border-radius: 14px;
+	background: var(--sand);
+	font-size: var(--fs-callout);
+}
+.orbit-chat__notes summary {
+	padding: 10px 14px;
+	color: var(--gray);
+	cursor: pointer;
+}
+.orbit-chat__notes ul {
+	padding: 0 14px 12px 32px;
+	list-style: disc;
+}
+
+/* Cards in a message and over the box: small, as they look. */
+.orbit-chat__cards {
+	display: flex;
+	gap: 8px;
+	max-width: 100%;
+	overflow-x: auto;
+	padding: 6px 6px 2px;
+	white-space: normal;
+}
+.orbit-chat__mini {
+	position: relative;
+	flex: none;
+	width: 104px;
+}
+.orbit-chat__mini .tile {
+	--card-w: 104px;
+	position: relative;
+	display: block;
+	width: auto;
+	max-height: 112px;
+	overflow: hidden;
+	border-radius: var(--r-card);
+	translate: none;
+}
+.orbit-chat__look {
+	position: absolute;
+	inset: 0;
+	border-radius: var(--r-card);
+}
+.orbit-chat__mini .card {
+	zoom: 0.62;
+	box-shadow: inset 0 0 0 1px var(--line);
+}
+.orbit-chat__mini .tile__title {
+	font-size: var(--fs-caption);
+}
+.orbit-chat__off {
+	position: absolute;
+	top: -6px;
+	right: -6px;
+	display: grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	background: var(--ink);
+	color: var(--cream);
+}
+.orbit-chat__lost {
+	flex: none;
+	align-self: center;
+	padding: 6px 12px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+	font-size: var(--fs-label);
+	color: var(--gray);
+}
+
+/* The list of chats */
+.orbit-chat__list h3 {
+	margin: 0 0 var(--sp-2xs);
+	font-size: var(--fs-label);
+	font-weight: 500;
+	color: var(--gray);
+}
+.orbit-chat__list ul + h3 {
+	margin-top: var(--sp-md);
+}
+.orbit-chat__row {
+	display: flex;
+	align-items: center;
+	border-bottom: 1px solid var(--line);
+}
+.orbit-chat__open {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	min-height: 52px;
+	justify-content: center;
+	text-align: left;
+}
+.orbit-chat__title {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--black);
+}
+.orbit-chat__open[aria-current] .orbit-chat__title {
+	color: var(--teal);
+	font-weight: 500;
+}
+.orbit-chat__when {
+	font-size: var(--fs-label);
+	color: var(--gray);
+}
+.orbit-chat__del {
+	color: var(--gray);
+}
+
+/* Picking cards, and one card looked at */
+.orbit-chat__pick,
+.orbit-chat__see {
+	display: flex;
+	flex-direction: column;
+	padding: 0;
+	overflow: hidden;
+}
+.orbit-chat__find {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sp-xs);
+	padding: var(--sp-sm) var(--sp-sm) var(--sp-xs);
+}
+.orbit-chat__find input {
+	flex: 1;
+	min-width: 0;
+	height: 40px;
+	padding: 0 14px;
+	border: 1px solid var(--line);
+	border-radius: var(--r-pill);
+	background: rgb(var(--glass-rgb) / 0.5);
+	color: var(--ink);
+}
+.orbit-chat__find input:focus {
+	outline: 2px solid var(--teal);
+	outline-offset: -1px;
+}
+.orbit-chat__wall {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: 0 var(--sp-sm) var(--sp-sm);
+}
+.orbit-chat .cv-wall .tile {
+	cursor: pointer;
+}
+.orbit-chat__card {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: var(--sp-xs) var(--sp-md) var(--sp-md);
+}
+.orbit-chat__card .tile {
+	--card-w: 360px;
+	position: relative;
+	display: block;
+	width: auto;
+	max-width: 480px;
+	margin: 0 auto;
+	translate: none;
+}
+/* Looking only: its checkboxes are the one thing that works here. */
+.orbit-chat__card .card {
+	pointer-events: none;
+	box-shadow: inset 0 0 0 1px var(--line);
+}
+.orbit-chat__card .card__body input[type="checkbox"] {
+	pointer-events: auto;
+}
+
+/* The box */
+.orbit-chat__box {
+	flex: none;
+	padding: var(--sp-xs) var(--sp-sm) var(--sp-sm);
+	border-top: 1px solid var(--line);
+}
+.orbit-chat__write {
+	display: flex;
+	align-items: flex-end;
+	gap: 2px;
+	padding: 3px;
+	border-radius: 24px;
+	background: rgb(var(--glass-rgb) / 0.7);
+	box-shadow: inset 0 0 0 1px var(--line);
+}
+.orbit-chat__write:focus-within {
+	box-shadow: inset 0 0 0 2px var(--teal);
+}
+.orbit-chat__write textarea {
+	flex: 1;
+	min-width: 0;
+	max-height: 160px;
+	padding: 9px 4px;
+	border: 0;
+	background: none;
+	color: var(--ink);
+	font: inherit;
+	line-height: 22px;
+	resize: none;
+}
+.orbit-chat__write textarea:focus {
+	outline: none;
+}
+/* iOS zooms in on a field with smaller words than this. */
+@media (pointer: coarse) {
+	.orbit-chat :is(textarea, .orbit-chat__find input) {
+		font-size: 16px;
+	}
+}
+.orbit-chat__send {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+	background: var(--teal-fill);
+	color: #fff;
+	transition: opacity 0.2s ease;
+}
+.orbit-chat__send:disabled {
+	opacity: 0.35;
+}
+.orbit-chat__warn {
+	margin-top: 6px;
+	padding: 0 6px;
+	font-size: var(--fs-caption);
+	line-height: 1.35;
+	text-align: center;
+	color: var(--gray);
+}
+.orbit-chat :is(button, summary):focus-visible {
+	outline: 2px solid var(--teal);
+	outline-offset: 2px;
+}
+.orbit-chat :is(.orbit-chat__open, .orbit-chat__look):focus-visible {
+	outline-offset: -2px;
+}
+.orbit-chat .icon--20 {
+	width: 20px;
+	height: 20px;
+}
+.orbit-chat__older {
+	align-self: center;
+}

@@ -238,12 +238,24 @@ R and C count from 0 over the table's own rows; an all-empty header row (a table
 
 What this device sent to an AI off the device, and what came back: the "Sent to AI" history in Settings > AI. Only the server's AI (Gemini, `api/_ai.js`) is off the device; Same Space runs here and sends nothing, so it isn't kept. Included in the optional settings backup, the newest AI_HISTORY_MAX calls.
 
-An entry: { at, what ("summary" | "title" | "feelings" | "author" | "caption"), card (its title,
+An entry: { at, what ("summary" | "title" | "feelings" | "author" | "caption" | "chat"), card (its title,
 
 ~~~text
 or how many cards), provider (the AI's name, from the server),
 sent: { type, title, details, text, lang, pictures (small copies) }
       or, for feelings, { cards: [{ title, text }] },
-got: { title, summary, plot, tags, vibe, emotions, cards? } | null,
+      or, for Orbit, { type: "chat", text (the question), details (its cards' names) },
+got: { title, summary, plot, tags, vibe, emotions, cards?, answer? } | null,
 result ("ok" | "busy" | "failed" | "offline" | "off") }
+~~~
+
+## Orbit's settings (`models/orbit.js`, `models/orbit-chats.js`)
+
+~~~text
+orbit: { look, color, extra, extraColors: { bow: "pink", … } }     names from models/orbit.js
+orbitChats: {
+  chats: [{ id, changedAt (for merging), title, notes: ["…"],
+            turns: [{ id, who ("me" | "orbit"), text, at, cards?: [card IDs] }] }],   newest first
+  gone: { id: when it was deleted } }
+orbitRest: when Orbit wakes up, in ms (this device only)
 ~~~

@@ -1,4 +1,5 @@
-import { noted } from "./models/problems.js";
+import { noted, report } from "./models/problems.js";
+import { toast } from "./views/components/sheet.js";
 import { initResources } from "./controllers/resources.js";
 import { initCrossTab } from "./controllers/cross-tab.js";
 // Sincerely Yours: the app's entry point.
@@ -161,6 +162,9 @@ for (const ask of ["music:play", "music:toggle", "music:queue"])
 		);
 	});
 initLyricsRefresh();
+// Orbit, the helper: its face comes down once the app is quiet, or at once when a card's menu asks for it.
+const orbitFace = () => import("./controllers/orbit/face.js").then(async (m) => (await m.initOrbitFace(), m));
+document.addEventListener("orbit:ask", (e) => orbitFace().then((m) => m.openOrbit(e.detail.id)).catch((err) => { report("Orbit could not open", err, { level: "warn", part: "App" }); toast("Orbit needs the internet the first time"); }));
 
 // The reader's mono face (dates, details) was first asked for when a card
 // opened, and a font arriving makes the browser measure every word on the
@@ -185,6 +189,7 @@ boot().then(() => {
 	// fetched once the cards are up and the page is idle, so writing opens with no wait.
 	const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
 	idle(() => preloadEditor().catch(noted("The note editor did not load ahead of time", { part: "App" })), { timeout: 4000 });
+	idle(() => orbitFace().catch(noted("Orbit's face did not load", { part: "App" })), { timeout: 5000 });
 	setTimeout(maybeNudgeExport, 4000);
 	// Signed in from before the age check (COPPA): asked once (controllers/age-check.js).
 	if (state.googleLinked) setTimeout(() => import("./controllers/age-check.js").then((m) => m.checkSignedInAge(unlinkGoogle)).catch(noted("The age check could not run", { part: "Account" })), 2500);

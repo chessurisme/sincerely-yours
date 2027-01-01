@@ -6,6 +6,8 @@ Settings, reminders, Developer and Debug.
 
 Settings pages (its rows are in four small groups, `#settings-rows`; appear in place; no back arrow on a computer, the tab's chevrons do it, `styles/pages/pages.css`)
 
+Orbit's page (Looks, Color, Extra) is filled by `controllers/settings/orbit.js` when it is first opened: [orbit](orbit.md).
+
 Files: `controllers/settings/`, `views/settings/`, markup in `index.html`
 
 ## Reminders

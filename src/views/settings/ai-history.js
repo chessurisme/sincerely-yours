@@ -4,7 +4,7 @@
 // Everything is set as text, never as HTML: it came from web pages.
 
 const RESULT = { ok: "Answered", busy: "The AI was busy", failed: "Didn't work", offline: "Not sent: no connection", off: "Not answered: turned off on the server" };
-const WHAT = { summary: "Summary, tags and feelings", title: "A name for a shared picture", feelings: "Feelings for each card", surprise: "Why Surprise Me picked a card", hook: "The line under an article's title", author: "Who said a quote", caption: "A caption for a picture" };
+const WHAT = { summary: "Summary, tags and feelings", title: "A name for a shared picture", feelings: "Feelings for each card", surprise: "Why Surprise Me picked a card", hook: "The line under an article's title", author: "Who said a quote", caption: "A caption for a picture", chat: "An answer from Orbit" };
 
 function el(tag, cls, text) {
 	const e = document.createElement(tag);
@@ -36,7 +36,7 @@ function item(e) {
 	const s = e.sent || {};
 	const sent = el("section", "ai-history__side");
 	sent.append(el("h3", "ai-history__title", `Sent to ${e.provider || "Google's Gemini"}`));
-	sent.append(...[part("Asked for", WHAT[e.what] || e.what), part("Kind of card", s.type), part("Title", s.title), part("Details", s.details), part("Language", s.lang), part(`Text (${(s.text || "").length.toLocaleString()} letters)`, s.text)].filter(Boolean));
+	sent.append(...[part("Asked for", WHAT[e.what] || e.what), part("Kind of card", s.type === "chat" ? "" : s.type), part("Title", s.title), part(s.type === "chat" ? "With the words and pictures of" : "Details", s.details), part("Language", s.lang), part(`Text (${(s.text || "").length.toLocaleString()} letters)`, s.text)].filter(Boolean));
 	// Feelings: many cards in one call, each with the words that went.
 	if (Array.isArray(s.cards)) sent.append(...s.cards.map((c, i) => part(`${i + 1}. ${c.title || "A card"}`, c.text)).filter(Boolean));
 	if (Array.isArray(s.pictures) && s.pictures.length) {
@@ -51,14 +51,14 @@ function item(e) {
 		}
 		sent.append(pics);
 	}
-	sent.append(el("p", "ai-history__never", e.what === "feelings" || e.what === "author" || s.type === "note" ? "Your own words went for these cards. Never sent: comments, highlights or other cards." : "Never sent: your own writing, comments, highlights or other cards."));
+	sent.append(el("p", "ai-history__never", e.what === "chat" ? "Orbit's notes and the chat's last messages went too. Never sent: comments, highlights or cards you didn't pick." : e.what === "feelings" || e.what === "author" || s.type === "note" ? "Your own words went for these cards. Never sent: comments, highlights or other cards." : "Never sent: your own writing, comments, highlights or other cards."));
 	box.append(sent);
 
 	if (e.got) {
 		const got = el("section", "ai-history__side");
 		const g = e.got;
 		got.append(el("h3", "ai-history__title", "What came back"));
-		got.append(...[part("Title", g.title), part("Summary", g.summary), part("Plot", g.plot), part("Line under the title", g.hook), part("Tags", g.tags), part("Mood words", g.vibe), part("Feelings", g.emotions), part("Who said it", g.author), part(g.captions && g.captions.length > 1 ? "Captions" : "Caption", (g.captions || []).filter(Boolean).join("\n"))].filter(Boolean));
+		got.append(...[part("Answer", g.answer), part("Title", g.title), part("Summary", g.summary), part("Plot", g.plot), part("Line under the title", g.hook), part("Tags", g.tags), part("Mood words", g.vibe), part("Feelings", g.emotions), part("Who said it", g.author), part(g.captions && g.captions.length > 1 ? "Captions" : "Caption", (g.captions || []).filter(Boolean).join("\n"))].filter(Boolean));
 		if (Array.isArray(g.cards)) got.append(...g.cards.map((c, i) => part(`${i + 1}. ${c.title || "A card"}`, c.emotions.length ? c.emotions : "No answer")).filter(Boolean));
 		box.append(got);
 	}

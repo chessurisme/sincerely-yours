@@ -76,7 +76,7 @@ The music player: a small bar in the corner that plays a saved song, album or pl
 
 Each service's player says (by postMessage) when it has finished, where it can: YouTube, SoundCloud and Spotify go on by themselves. Apple Music and Deezer don't say, so there Next is a tap.
 
-The bar can be dragged by its handle anywhere on the screen, and it stays there. It can be tucked away off the side of the screen while the music goes on: then a small disc floats in its place. Drag the disc anywhere (it rests against the nearer side); tap it to bring the bar back.
+The bar can be dragged by its handle anywhere on the screen, and it stays there. It can be tucked away off the side of the screen while the music goes on: then a small disc floats in its place. Drag the disc anywhere (it rests against the nearer side, on the left above Orbit's face); tap it to bring the bar back.
 
 A recording or song kept in a note (an "audio" card) plays here too, in the browser's own player, in the same queue as the links.
 

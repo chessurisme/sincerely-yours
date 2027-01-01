@@ -140,7 +140,7 @@ export const HELP = {
 		lead: "A list of everything this app sent to an AI outside your device.",
 		points: [
 			"Right now that's Google's Gemini. It writes summaries, tags and feelings for links and pictures.",
-			"Notes you write are sent only when you tap Send to AI. A picture in one goes without your words.",
+			"Notes you write are sent only when you tap Send to AI or add them to a chat with Orbit. A picture in one goes without your words.",
 			"Tap an entry to see exactly what went and what came back.",
 			"Same Space isn't in the list, because it never sends anything.",
 		],

@@ -183,6 +183,9 @@ async function allSendable(blobs) {
 	return { pictures: sent.flat(), pieces: sent.map((p) => p.length) };
 }
 
+/** The pictures (files) made small enough to send, for a chat with Orbit (services/orbit.js). */
+export const smallPictures = async (blobs) => (await allSendable(blobs)).pictures;
+
 /** The answer's captions, one for each of the pictures asked about ("" where there is none). */
 function captionsFor(pieces, data) {
 	const list = Array.isArray(data.captions) ? data.captions : [];

@@ -77,5 +77,5 @@ test("the shared daily ceiling is the total, split between the features", () => 
 	assert.equal(poolLimit("marker", total), 50);
 	assert.equal(poolLimit("something-new", total), 50, "a feature not listed gets a small share");
 	assert.equal(poolLimit("marker", 3), 1, "never none at all");
-	for (const name of ["feelings", "firecrawl", "marker", "share", "summarize", "surprise", "transcript"]) assert.ok(name in POOL_SHARE, name);
+	for (const name of ["chat", "feelings", "firecrawl", "marker", "share", "summarize", "surprise", "transcript"]) assert.ok(name in POOL_SHARE, name);
 });
