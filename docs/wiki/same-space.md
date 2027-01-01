@@ -5,6 +5,7 @@ Connections between cards, the constellation map and its speed.
 ## Opening and the map
 
 - At card 50 a toast says Same Space is open, once no dialog or other toast shows (`controllers/same-space.js: sayOpened`). Same Space's inline bar stays hidden; its See Connections control floats above the cards (`controllers/same-space.js`). Lens controls live in the map. The map and GSAP load on demand (`views/same-space/constellation.js`, its own CSS), in a quiet moment once See Connections shows, so the tap only has to open it.
+- With Orbit on, Ask Orbit has the button's place and Same Space is a small round one beside Send to AI (`#reader-space-small`), in the same moving colors; a card Orbit may not read keeps the full button.
 - The rainbow button on an open card (`views/reader/extras.js: fillSpace`, `styles/components/same-space.css`) has a soft light (white at 22%) that passes over it every few seconds, under its words so they stay readable. Locked (under 50 cards) or with reduced motion there is none.
 - Its spring/repulsion model is `models/constellation.js`, and stops when settled.
 

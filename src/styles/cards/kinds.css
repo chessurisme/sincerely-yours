@@ -251,21 +251,20 @@
 .card--code {
 	padding: 0;
 	overflow: hidden;
-	background: #10201e;
 }
+/* On the card's own glass, in the app's ink: readable in both themes. */
 .kind-code {
-	position: relative;
 	padding: var(--sp-md);
-	color: #dfe9e6;
+	color: var(--ink);
 }
 .kind-code__lang {
-	position: absolute;
-	top: 8px;
-	right: 10px;
-	padding: 3px 7px;
+	display: block;
+	width: fit-content;
+	margin: 0 0 var(--sp-xs) auto;
+	padding: 4px 7px;
 	border-radius: 6px;
-	background: rgb(255 255 255 / 0.1);
-	color: #b9c9c5;
+	background: var(--sand);
+	color: var(--gray);
 	font: 500 11px / 1 var(--f-mono);
 	letter-spacing: 0.04em;
 	text-transform: uppercase;
@@ -281,13 +280,9 @@
 	white-space: pre;
 	tab-size: 2;
 }
-/* Long code fades out at the foot. */
-.kind-code--long::after {
-	content: "";
-	position: absolute;
-	inset: auto 0 0;
-	height: 64px;
-	background: linear-gradient(transparent, #10201e);
+/* Long code fades out at the foot: the words themselves, so no color has to match the card's. */
+.kind-code--long .kind-code__text {
+	mask-image: linear-gradient(#000 calc(100% - 64px), transparent);
 }
 
 /* ---- Table ----------------------------------------------------------------- */

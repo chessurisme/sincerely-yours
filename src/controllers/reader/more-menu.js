@@ -9,6 +9,7 @@ import { $ } from "../../views/dom.js";
 import { session } from "../../models/reader-session.js";
 import { cardMenuItems, plainItems, runCardAction } from "../card-actions.js";
 import { readerAction } from "../downloads.js";
+import { writeAgain } from "./summary-edit.js";
 
 // What the reader does its own way: a PDF copies as its Markdown, a product's
 // cover can change too, and a delete closes the card.
@@ -17,6 +18,8 @@ const OWN = new Set(["copy", "cover", "download", "share", "share-link", "delete
 function itemsFor(n) {
 	const items = cardMenuItems(n, { reader: true });
 	if (canChangeCover(n)) items.find((i) => i.id === "more").sub.unshift({ id: "cover", label: "Choose cover", key: "O", icon: "image" }, "-");
+	// Asked for now and then only, so it isn't a button beside the summary.
+	if ((n.article || n).summary && !n.aiLocked) items.splice(items.findIndex((i) => i.id === "share-as"), 0, { id: "summary-again", label: "Generate Summary Again", key: "Z", icon: "refresh" });
 	return plainItems(items);
 }
 
@@ -31,7 +34,7 @@ export function initReaderMore() {
 			anchor: btn,
 			label: "Card",
 			onClose: () => btn.setAttribute("aria-expanded", "false"),
-			onPick: (action) => (OWN.has(action) ? readerAction(action) : runCardAction(action, n)),
+			onPick: (action) => (action === "summary-again" ? writeAgain() : OWN.has(action) ? readerAction(action) : runCardAction(action, n)),
 		});
 	});
 }

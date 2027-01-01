@@ -34,6 +34,7 @@ import { openDeveloperPage, openRecoveryPage } from "./developer-gate.js";
 import { log, metric } from "../models/telemetry.js";
 import { settle } from "../utils/motion.js";
 import { openQuickSettings } from "./quick-settings.js";
+import { orbitOn, readOrbitOn } from "../models/orbit-on.js";
 import { syncDoor } from "../views/door.js";
 import { restoreIndexPlace } from "../views/pane-workspace.js";
 
@@ -138,6 +139,18 @@ async function openRoute({ refresh = false } = {}) {
 }
 
 let pageFocus = 0;
+let orbitChat = null; // Orbit's chat, once it was opened (loaded then)
+/** Orbit's chat on its own page; with Orbit off, the page that turns it on. */
+async function openOrbitChat() {
+	try {
+		if (!orbitOn() && !(await readOrbitOn())) return go("orbit", { replace: true });
+		orbitChat = await import("./orbit/chat.js");
+		if (parseHash().path === "chat") await orbitChat.openPage(pages.find((el) => el.dataset.page === "chat"));
+	} catch (e) {
+		report("Orbit's chat could not open", e, { part: "App" });
+		toast("Orbit needs the internet the first time");
+	}
+}
 async function drawRoute(generation = routeGeneration, refresh = false) {
 	const { path, from } = parseHash();
 	// Boxes became Indexes (models/indexes.js: mergeShelves): an old link or a
@@ -220,6 +233,8 @@ async function drawRoute(generation = routeGeneration, refresh = false) {
 
 	if (onCanvas) openCanvas(path.slice(7));
 	else closeCanvas();
+	if (path === "chat") openOrbitChat();
+	else orbitChat?.leavePage();
 	if (path === "trash") renderTrash();
 	else closeTrash();
 	if (path === "debug") renderDebug();

@@ -251,7 +251,7 @@ const MEDIA_FIRST = ["canvas", "quote", "video", "ted", "carousel", "image", "ga
 const roomForPanel = window.matchMedia("(min-width: 900px)");
 const homes = new Map();
 const HEAD_PARTS = ["#reader-head"];
-const QUICK_PARTS = ["#reader-space", "#reader-toc-btn", "#reader-bookmarks-btn", "#reader-text-btn", "#reader-page-nums-btn", "#reader-sort-btn", "#reader-ai-btn", "#reader-edit", "#reader-more"];
+const QUICK_PARTS = ["#reader-space", "#reader-toc-btn", "#reader-bookmarks-btn", "#reader-text-btn", "#reader-page-nums-btn", "#reader-sort-btn", "#reader-space-small", "#reader-ai-btn", "#reader-edit", "#reader-more"];
 const OTHER_PARTS = ["#reader-saved-page", "#reader-summary", "#reader-plot", "#reader-cta"];
 
 function inPanel() {

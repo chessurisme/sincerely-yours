@@ -3,7 +3,7 @@
 // `summaryByHand`, so the AI never writes over it unasked (services/fill-card.js).
 // Clearing it gives the card back to the AI. Lists are typed as light Markdown
 // (models/summary.js), with three buttons for those who don't know the marks. A box
-// in a summary is ticked right there, and the button beside the pencil asks the AI again.
+// in a summary is ticked right there. "Generate Summary Again" is in the card's "…" (./more-menu.js).
 import { report } from "../../models/problems.js";
 import { saveNoteChange } from "../../models/note-commands.js";
 import { normalizeArticle } from "../../models/note-schema.js";
@@ -33,7 +33,6 @@ function openEdit() {
 	text().hidden = true;
 	form().hidden = false;
 	$("#reader-summary-edit").hidden = true;
-	$("#reader-summary-again").hidden = true;
 	input().focus();
 }
 
@@ -41,7 +40,6 @@ function closeEdit() {
 	form().hidden = true;
 	text().hidden = false;
 	$("#reader-summary-edit").hidden = false;
-	$("#reader-summary-again").hidden = !!session.note?.aiLocked;
 	$("#reader-summary-edit").focus({ preventScroll: true });
 }
 
@@ -130,7 +128,7 @@ function onEnter(e) {
 }
 
 /** Asks the AI for a new summary; one in the person's own words is only replaced after the sheet says so. */
-function writeAgain() {
+export function writeAgain() {
 	const cur = openCard();
 	if (!cur || cur.aiLocked) return;
 	if (holder(cur).summaryByHand) return showSent(cur);
@@ -139,7 +137,6 @@ function writeAgain() {
 }
 
 export function initReaderSummaryEdit() {
-	$("#reader-summary-again").addEventListener("click", writeAgain);
 	text().addEventListener("change", (e) => {
 		const box = e.target.closest?.("[data-summary-box]");
 		const id = session.note?.id;

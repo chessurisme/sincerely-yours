@@ -14,7 +14,7 @@ import { holdPane, readerCopy, refreshCopyNames } from "./pane-copies.js";
 import { workspacePreview } from "./pane-workspace.js";
 
 export const panesEl = $("#panes");
-const PLACE = { home: "Home", cards: "Cards", canvas: "Canvas", index: "Index" };
+const PLACE = { home: "Home", cards: "Cards", canvas: "Canvas", chat: "Chat", index: "Index" };
 const drawn = new Map(); // pane id -> what it shows, as last drawn
 
 function placeEl(path) {

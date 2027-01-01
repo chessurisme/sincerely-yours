@@ -1,12 +1,12 @@
 // Orbit, moving: its ring always turns slowly, its eyes wander and blink, and now and
-// then it turns around, spins its ring or plays peek-a-boo. While it thinks, its eyes
+// then it makes a move of its own (MOVES: turns around, hops, winks, sneezes…). While it thinks, its eyes
 // follow the mouse. One clock drives every Orbit on the page, so drawing one again (a
 // new mood, a new color) never makes its ring jump.
 import { reduceMotion } from "../media-queries.js";
 import { drawBehind, drawFace, drawFront, drawOrbit, REST, sleepZs } from "./mascot.js";
 
 const TAU = Math.PI * 2;
-const TIME = { turn: 2800, ring: 4200, peek: 4400 }; // how long each move takes, in ms
+const TIME = { turn: 2800, ring: 4200, peek: 4400, hop: 1900, wiggle: 1800, wink: 1500, nod: 1700, sneeze: 2300, dizzy: 3400, stretch: 2900 }; // how long each move takes, in ms
 // How fast the ring turns by itself, in rounds a second.
 const PACE = { wait: 1 / 12, answer: 1 / 12, think: 1 / 3, rest: 1 / 24 };
 const SMALL = 100; // px wide: under this (the button, the chat) it is drawn half as often, and nobody can tell
@@ -32,6 +32,7 @@ const sway = (t) => {
 // Each move: how far along (0 to 1) in, a pose out. `more` is extra turning for the ring,
 // always full rounds, and every tilt ends where it began, so a move starts and stops with
 // no jump. `down` is how far Orbit has sunk, `hole` how open its hole is.
+// `wide` and `tall` squash it from its foot, `side` shifts it, `tip` leans it (degrees), `alive` is for its eyes and mouth.
 const POSE = {
 	turn: (t) => ({ turn: TAU * soft(t), more: TAU * soft(t), ...sway(t) }),
 	ring: (t) => ({ more: TAU * 2 * soft(t), ...sway(t) }),
@@ -42,6 +43,34 @@ const POSE = {
 		// Leans the way it looks, then wiggles as it pops out.
 		roll: path([[0, -13], [0.38, -13], [0.45, -24], [0.48, -24], [0.56, 6], [0.59, 6], [0.66, -13], [0.74, -13], [0.82, 2], [0.91, -18], [1, -13]], t),
 		mood: t > 0.7 ? "answer" : "wait",
+	}),
+	// Two hops, squashed a little as it lands.
+	hop: (t) => {
+		const up = Math.abs(Math.sin(TAU * t));
+		const flat = Math.sin(Math.PI * t) * Math.max(0, 1 - up * 3);
+		return { down: -26 * up, wide: 1 + 0.1 * flat - 0.04 * up, tall: 1 - 0.13 * flat + 0.05 * up, mood: "answer" };
+	},
+	wiggle: (t) => ({ tip: 13 * Math.sin(TAU * 3 * t) * Math.sin(Math.PI * t), side: 5 * Math.sin(TAU * 3 * t) * Math.sin(Math.PI * t), mood: "answer" }),
+	wink: (t) => ({ tip: path([[0, 0], [0.25, 9], [0.7, 9], [1, 0]], t), alive: { dx: 0, dy: 0, shut: 0, wink: path([[0, 0], [0.25, 0], [0.38, 1], [0.62, 1], [0.75, 0], [1, 0]], t), talk: 1 } }),
+	nod: (t) => ({ down: 7 * Math.sin(Math.PI * t) * (1 - Math.cos(TAU * 2 * t)), tall: 1 - 0.03 * Math.sin(Math.PI * t) * (1 - Math.cos(TAU * 2 * t)), alive: { dx: 0, dy: 3 * Math.sin(Math.PI * t), talk: 0.8 } }),
+	// Breathes in and in, then out at once.
+	sneeze: (t) => ({
+		tip: path([[0, 0], [0.2, -6], [0.3, -5], [0.5, -13], [0.58, 17], [0.72, 9], [1, 0]], t),
+		down: path([[0, 0], [0.2, -4], [0.3, -3], [0.5, -10], [0.58, 9], [0.75, 0], [1, 0]], t),
+		tall: path([[0, 1], [0.5, 1.07], [0.58, 0.88], [0.75, 1.02], [1, 1]], t),
+		alive: { dx: 0, dy: -2, shut: t > 0.3 && t < 0.72 ? 1 : 0, talk: t > 0.5 && t < 0.66 ? 1 : 0 },
+	}),
+	// Its eyes go round, and it sways after them.
+	dizzy: (t) => {
+		const far = Math.sin(Math.PI * t);
+		return { tip: 7 * far * Math.sin(TAU * 2 * t), side: 4 * far * Math.cos(TAU * 2 * t), alive: { dx: 5.5 * far * Math.cos(TAU * 4 * t), dy: 5 * far * Math.sin(TAU * 4 * t), talk: 0.3 } };
+	},
+	// A long yawn: up tall, eyes shut, then back with a small bounce.
+	stretch: (t) => ({
+		tall: path([[0, 1], [0.15, 0.95], [0.4, 1.12], [0.65, 1.12], [0.78, 0.95], [1, 1]], t),
+		wide: path([[0, 1], [0.15, 1.04], [0.4, 0.93], [0.65, 0.93], [0.78, 1.04], [1, 1]], t),
+		mood: t > 0.3 && t < 0.72 ? "rest" : "wait",
+		alive: { dx: 0, dy: 0, shut: t > 0.15 && t < 0.3 ? 1 : 0, talk: t > 0.3 && t < 0.72 ? 2.4 : 0 },
 	}),
 };
 
@@ -138,18 +167,24 @@ function paint(it, now, dt) {
 	p.ry += 1.5 + 1.5 * Math.sin(lean * 2);
 	const mood = pose.mood || o.mood;
 	const sec = now / 1000;
-	p.alive = calm ? null : ALIVE[mood](sec, look(it, dt));
+	p.alive = calm ? null : pose.alive || ALIVE[mood](sec, look(it, dt));
 	let down = pose.down || 0;
 	if (mood === "answer" && !it.move) down = -7 * Math.abs(Math.sin(sec * 4)); // happy little hops
-	put(it, "behind", drawBehind(o, p));
-	put(it, "front", drawFront(o, p));
+	// The round button's Orbit has no ring.
+	if (!o.round) {
+		put(it, "behind", drawBehind(o, p));
+		put(it, "front", drawFront(o, p));
+	}
 	put(it, "face", drawFace(o, p, mood));
 	if (o.mood === "rest") put(it, "air", sleepZs(sec));
 	const hole = pose.hole || 0;
-	if (down === it.down && hole === it.hole) return;
-	it.down = down;
+	const { wide = 1, tall = 1, side = 0, tip = 0 } = pose;
+	// Turned and squashed from its foot, so it stays standing where it is.
+	const at = `translate(${side.toFixed(1)} ${down.toFixed(1)})${tip ? ` rotate(${tip.toFixed(1)} 100 150)` : ""}${wide !== 1 || tall !== 1 ? ` translate(100 150) scale(${wide.toFixed(3)} ${tall.toFixed(3)}) translate(-100 -150)` : ""}`;
+	if (at === it.at && hole === it.hole) return;
+	it.at = at;
 	it.hole = hole;
-	it.parts.lift.setAttribute("transform", `translate(0 ${down.toFixed(1)})`);
+	it.parts.lift.setAttribute("transform", at);
 	if (hole) it.parts.well.setAttribute("clip-path", `url(#${o.id}h)`);
 	else it.parts.well.removeAttribute("clip-path");
 	it.parts.shade?.setAttribute("rx", 50 + 42 * hole);
@@ -184,7 +219,7 @@ function tick(now) {
 }
 
 function startMove(it) {
-	const pick = Object.keys(TIME).filter((m) => m !== it.before);
+	const pick = Object.keys(TIME).filter((m) => m !== it.before && !(it.o.round && m === "ring"));
 	it.before = pick[Math.floor(Math.random() * pick.length)];
 	it.move = { name: it.before };
 }

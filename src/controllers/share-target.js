@@ -10,6 +10,7 @@ import { bumpNote, findDuplicate } from "../models/duplicates.js";
 import { gcFiles } from "../services/file-cleanup.js";
 import { socialArticle, socialPostOf } from "../models/social.js";
 import { state } from "../models/state.js";
+import { realTitle } from "../models/stock-titles.js";
 import { cardLink } from "../services/link-cards/links.js";
 import { dayKey } from "../utils/dates.js";
 import { isEmptyMarkdown, trimMarkdown } from "../utils/markdown.js";
@@ -25,19 +26,6 @@ import { markDirty } from "./sync.js";
 
 let sharedSaving = null;
 let toTell = null; // [card, result] for the extension, sent once the share is cleared
-
-// What apps put in the title when they have nothing to say ("Take a look! 📌"
-// from Pinterest): not a title for the card.
-const STOCK_TITLE = /^(?:take a look|check (?:this|it) out|look at this|look what i found|see this|have a look|shared? (?:from|via|with) .{0,40}|sent from .{0,40}|image|photo|picture|screenshot|untitled|img[_-]?\d*)$/i;
-
-/** The title an app shared, or "" when it's only a stock line (emoji and trailing marks aside). */
-function realTitle(t) {
-	const bare = (t || "")
-		.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "")
-		.replace(/[\s!.:…-]+$/u, "")
-		.trim();
-	return !bare || STOCK_TITLE.test(bare) ? "" : t.trim();
-}
 
 /** Save what another app shared straight away, as a new note of its own. */
 export function saveSharedNote() {

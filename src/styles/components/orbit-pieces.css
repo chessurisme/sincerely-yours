@@ -1,0 +1,248 @@
+/* The pieces of Orbit's answers (views/orbit/pieces.js): code, callouts, buttons, lists of
+   cards, and boxes that wait for a yes. */
+.orbit-btn {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-height: 40px;
+	padding: 0 16px;
+	border-radius: var(--r-pill);
+	font-size: var(--fs-callout);
+	font-weight: 500;
+	white-space: nowrap;
+	transition: scale var(--t-press) var(--ease-out);
+}
+.orbit-btn:active {
+	scale: var(--press);
+}
+.orbit-btn:disabled {
+	opacity: 0.45;
+}
+.orbit-btn--main {
+	background: var(--teal-fill);
+	color: #fff; /* on the teal fill in both themes, as on a switch */
+}
+.orbit-btn--soft {
+	box-shadow: inset 0 0 0 1px var(--line);
+	color: var(--ink);
+}
+.orbit-btn--danger {
+	box-shadow: inset 0 0 0 1.5px currentColor;
+	color: var(--red);
+}
+.orbit-btn--text {
+	padding: 0 8px;
+	color: var(--teal);
+}
+@media (hover: hover) {
+	.orbit-btn--soft:hover {
+		background: var(--menu-active);
+	}
+}
+
+/* Words come in one after another (pieces.js: fadeWords). */
+.orbit-fade {
+	animation: orbit-word 0.45s var(--ease-soft) both;
+}
+@keyframes orbit-word {
+	from {
+		opacity: 0;
+		filter: blur(3px);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.orbit-fade {
+		animation: none;
+	}
+}
+
+.orbit-chat__answer {
+	white-space: normal;
+}
+.orbit-chat__answer > * + * {
+	margin-top: 10px;
+}
+.orbit-chat__answer :is(strong, .orbit-chat__head) {
+	font-weight: 600;
+	color: var(--black);
+}
+.orbit-chat__answer li + li {
+	margin-top: 4px;
+}
+.orbit-chat__answer blockquote {
+	padding-left: 12px;
+	border-left: 3px solid var(--line);
+}
+.orbit-chat__answer :is(p, li) > code {
+	padding: 1px 5px;
+	border-radius: 5px;
+	background: var(--sand);
+	font: 0.9em var(--f-mono);
+}
+.orbit-chat__answer .orbit-callout {
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 8px;
+	margin-bottom: 0;
+	padding: 10px 14px 10px 10px;
+}
+.orbit-callout .callout__icon {
+	height: 1.5em;
+}
+.orbit-chat__answer .orbit-callout__title {
+	display: block;
+	color: var(--co-ink);
+}
+.orbit-code {
+	overflow: hidden;
+	border-radius: 12px;
+	background: var(--sand);
+	box-shadow: inset 0 0 0 1px var(--line);
+}
+.orbit-code__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 0 4px 0 14px;
+	font: var(--fs-label) / 1 var(--f-mono);
+	color: var(--gray);
+}
+.orbit-code__copy {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 40px;
+	padding: 0 10px;
+	border-radius: var(--r-pill);
+	font: 500 var(--fs-label) / 1 var(--f-sans, inherit);
+	color: var(--ink);
+}
+.orbit-code pre {
+	margin: 0;
+	overflow-x: auto;
+	padding: 2px 14px 14px;
+	border-radius: 0;
+	background: none;
+	font: var(--fs-callout) / 1.55 var(--f-mono);
+	white-space: pre;
+	overflow-wrap: normal;
+	tab-size: 2;
+	color: var(--ink);
+}
+.orbit-code pre:focus-visible {
+	outline: 2px solid var(--teal);
+	outline-offset: -2px;
+	border-radius: 0 0 12px 12px;
+}
+
+/* A box under an answer: cards found, or something ready to be done. */
+.orbit-box {
+	margin-top: var(--sp-sm);
+	padding: 12px 14px;
+	border-radius: 16px;
+	box-shadow: inset 0 0 0 1px var(--line);
+	background: rgb(var(--glass-rgb) / 0.5);
+	white-space: normal;
+}
+.orbit-box__title {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	font-size: var(--fs-callout);
+	font-weight: 500;
+	color: var(--gray);
+}
+.orbit-box__title .icon {
+	flex: none;
+}
+.orbit-box__name {
+	margin-top: 6px;
+	font: 600 var(--fs-heading) / var(--lh-title) var(--f-serif);
+	color: var(--black);
+}
+.orbit-box__text {
+	max-height: 220px;
+	margin-top: 6px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.orbit-box__cards {
+	margin-top: 6px;
+	padding-left: 1.3em;
+	list-style: disc;
+}
+.orbit-box__foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-top: 12px;
+}
+.orbit-box__note {
+	font-size: var(--fs-label);
+	color: var(--gray);
+}
+.orbit-found .orbit-box__note {
+	margin-left: auto;
+}
+.orbit-box__done {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 40px;
+	font-weight: 500;
+	color: var(--teal);
+}
+.orbit-found__list {
+	margin-top: 4px;
+}
+.orbit-found__row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	border-bottom: 1px solid var(--line);
+}
+.orbit-found__row input {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	accent-color: var(--teal);
+}
+[data-theme="dark"] .orbit-found__row input {
+	color-scheme: dark;
+}
+.orbit-chat__answer li.is-box {
+	margin-left: -1.3em;
+	list-style: none;
+}
+.orbit-found__card {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	min-height: 52px;
+	text-align: left;
+}
+.orbit-found__card .icon {
+	flex: none;
+	color: var(--gray);
+}
+.orbit-found__words {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+.orbit-found__name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--black);
+}
+.orbit-found__when {
+	font-size: var(--fs-label);
+	line-height: var(--lh-ui);
+	color: var(--gray);
+}

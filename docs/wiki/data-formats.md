@@ -6,7 +6,7 @@ The shape of what is saved and sent. Keep every field when you add one: a field 
 
 The Canvas: a board of shapes, lines, arrows, drawings, text, icons, frames, comments, pictures and cards, in pages. No DOM here: the data, its rules, and the canvas as text ("code") and back.
 
-A canvas is a document: { v, pages: [{ id, name, elements }], updatedAt }. The board in the Canvas tab is kept on this device until it is saved as a card; a card that is a canvas keeps it in `note.canvas` (type "canvas"), which backs up and syncs with the note like any other field.
+A canvas is a document: { v, pages: [{ id, name, elements }], updatedAt }. The board on the Canvas page is kept on this device until it is saved as a card; a card that is a canvas keeps it in `note.canvas` (type "canvas"), which backs up and syncs with the note like any other field.
 
 Every element has an id, a type and a place (x, y, w, h, in board units). The order of `elements` is the order they're drawn in: last on top.
 
@@ -253,10 +253,13 @@ result ("ok" | "busy" | "failed" | "offline" | "off") }
 ## Orbit's settings (`models/orbit.js`, `models/orbit-chats.js`)
 
 ~~~text
-orbit: { on (false until turned on), look, color, extra, extraColors: { bow: "pink", … } }     names from models/orbit.js
+orbit: { on (false until turned on), name, bubble (the floating face shows), tell (notifications), look, color, extra, extraColors: { bow: "pink", … } }     names from models/orbit.js
 orbitChats: {
   chats: [{ id, changedAt (for merging), title, notes: ["…"],
-            turns: [{ id, who ("me" | "orbit"), text, at, cards?: [card IDs] }] }],   newest first
+            turns: [{ id, who ("me" | "orbit"), text, at, cards?: [card IDs], replies?: [words to tap],
+                      offers?: [{ id, do, cards?, title?, text?, words?, tags?, day?, found?: [card IDs], done? }] }],
+            trashedAt? }],   newest first
   gone: { id: when it was deleted } }
+orbitUnread: the chat with an answer not seen yet (this device only)
 orbitRest: when Orbit wakes up, in ms (this device only)
 ~~~

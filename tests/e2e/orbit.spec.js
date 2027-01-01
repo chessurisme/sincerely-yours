@@ -119,11 +119,11 @@ test("a chat can be deleted from the list, and brought back", async ({ page }) =
 	// The newest goes on; the one before it is done, by itself.
 	await expect(panel.getByRole("heading", { level: 3 })).toHaveText(["Chats", "Done"]);
 	expect((await new AxeBuilder({ page }).include("#orbit-chat").analyze()).violations).toEqual([]);
-	await panel.getByRole("button", { name: "Delete First subject" }).click();
+	await panel.getByRole("button", { name: "Move to Trash: First subject" }).click();
 	await expect(panel.locator(".orbit-chat__row")).toHaveCount(1);
 	await page.getByRole("button", { name: "Undo" }).click();
 	await expect(panel.locator(".orbit-chat__row")).toHaveCount(2);
-	await panel.getByRole("button", { name: "Delete First subject" }).click();
+	await panel.getByRole("button", { name: "Move to Trash: First subject" }).click();
 	await expect(panel.locator(".orbit-chat__row")).toHaveCount(1);
 	await page.reload();
 	await face(page).click();
@@ -139,7 +139,7 @@ test("a message that gets no answer goes back in the box, and Orbit rests when t
 	const box = panel.getByRole("textbox", { name: "Message to Orbit" });
 	await box.fill("Are you there?");
 	await panel.getByRole("button", { name: "Send" }).click();
-	await expect(panel.getByRole("alert")).toContainText("couldn't answer");
+	await expect(panel.getByRole("alert")).toContainText("No answer came");
 	await expect(box).toHaveValue("Are you there?");
 	Object.assign(reply, { status: 429, json: { error: "daily_limit", retryAfter: 60 } });
 	await panel.getByRole("button", { name: "Send" }).click();
@@ -217,4 +217,109 @@ test("Orbit is off until it is turned on, and goes away when turned off", async 
 	await toggle.click();
 	await page.evaluate(() => { location.hash = "#/cards"; });
 	await expect(face(page)).toBeHidden();
+});
+
+test("an answer's pieces: code to copy, a callout, a note to save, quick replies", async ({ page }) => {
+	const asked = await open(page, {
+		answer: { status: 200, json: { answer: "*Trip to Baguio* is **close**.\n\n```js\nlet bus = 1;\n```\n\n> [!tip] Go early", actions: [{ do: "create", cards: [], title: "Packing", text: "- [ ] Jacket", words: "" }, { do: "delete", cards: [1], title: "", text: "", words: "" }], replies: ["Tell me more"], notes: [] } },
+	});
+	await face(page).click();
+	const panel = chat(page);
+	await panel.getByRole("textbox", { name: "Message to Orbit" }).fill("Plan it aaaa1111");
+	await panel.getByRole("button", { name: "Send" }).click();
+	await expect(panel.locator("em").first()).toHaveText("Trip to Baguio");
+	await expect(panel.locator(".orbit-code code")).toHaveText("let bus = 1;");
+	await expect(panel.getByRole("button", { name: "Copy" })).toBeVisible();
+	await expect(panel.locator(".orbit-callout")).toContainText("Go early");
+	expect((await new AxeBuilder({ page }).include("#orbit-chat").analyze()).violations).toEqual([]);
+	// Nothing was made or deleted by the answer itself.
+	const titles = () => page.evaluate(() => new Promise((done) => { const r = indexedDB.open("sincerely-yours"); r.onsuccess = () => { const q = r.result.transaction("notes").objectStore("notes").getAll(); q.onsuccess = () => { r.result.close(); done(q.result.map((n) => n.title).sort()); }; }; }));
+	expect(await titles()).toEqual(["Blocked words", "Lola's adobo", "Secret plan", "Trip to Baguio"]);
+	await panel.getByRole("button", { name: "Save note" }).click();
+	await expect(panel.getByText("Saved", { exact: true })).toBeVisible();
+	await expect.poll(titles).toContain("Packing");
+	await panel.getByRole("button", { name: "Move to Trash" }).click();
+	await expect.poll(titles).not.toContain("Trip to Baguio");
+	await page.getByRole("button", { name: "Undo" }).click();
+	await expect.poll(titles).toContain("Trip to Baguio");
+	await panel.getByRole("button", { name: "Tell me more" }).click();
+	await expect.poll(() => asked.length).toBe(2);
+	expect(asked[1].body.question).toBe("Tell me more");
+});
+
+test("cards it finds can be ticked and added to the chat, never a private one", async ({ page }) => {
+	const asked = await open(page, { answer: { status: 200, json: { answer: "Looking for it.", actions: [{ do: "find", cards: [], title: "", text: "", words: "bay leaf" }], replies: [], notes: [] } } });
+	await settings(page, { notes: Array.from({ length: 9 }, (_, i) => card(`eeee${1000 + i}-0000-4000-8000-000000000001`, { title: `Stew ${i}`, body: "A bay leaf goes in.", tags: i === 8 ? ["private"] : [] })) });
+	await page.reload();
+	await face(page).click();
+	const panel = chat(page);
+	await panel.getByRole("textbox", { name: "Message to Orbit" }).fill("Which ones have bay leaf?");
+	await panel.getByRole("button", { name: "Send" }).click();
+	await expect(panel.getByText("9 cards found")).toBeVisible();
+	await expect(panel.locator("[data-tick]")).toHaveCount(5);
+	await panel.getByRole("button", { name: "Show 4 more" }).click();
+	await expect(panel.locator("[data-tick]")).toHaveCount(9);
+	expect((await new AxeBuilder({ page }).include("#orbit-chat").analyze()).violations).toEqual([]);
+	await panel.getByRole("checkbox", { name: "Pick Lola's adobo" }).check();
+	await panel.getByRole("button", { name: "Add 1 card" }).click();
+	// Six more fit; then the boxes that are left can't be ticked.
+	await panel.getByRole("button", { name: "Add first 6" }).click();
+	await expect(panel.getByText("This chat is full (7 cards)")).toBeVisible();
+	await expect(panel.locator("[data-tick]:not(:checked):disabled")).toHaveCount(2);
+	await panel.getByRole("button", { name: "Send" }).click();
+	await expect.poll(() => asked.length).toBe(2);
+	expect(asked[1].body.cards).toHaveLength(7);
+});
+
+test("an answer that comes while the chat is closed leaves a red dot until it is seen", async ({ page }) => {
+	await open(page);
+	let go;
+	const wait = new Promise((done) => (go = done));
+	await page.route("**/api/summarize", async (route) => { await wait; await route.fulfill({ json: { answer: "Done thinking.", actions: [], replies: [], notes: [] } }); });
+	await face(page).click();
+	await chat(page).getByRole("textbox", { name: "Message to Orbit" }).fill("Think hard");
+	await chat(page).getByRole("button", { name: "Send" }).click();
+	await chat(page).getByRole("button", { name: "Close" }).click();
+	go();
+	await expect(page.getByRole("button", { name: "Chat with Orbit, which has a new answer" })).toBeVisible();
+	await page.reload();
+	await page.getByRole("button", { name: "Chat with Orbit, which has a new answer" }).click();
+	await expect(chat(page).getByText("Done thinking.")).toBeVisible();
+	await expect(page.locator("html")).not.toHaveClass(/orbit-unread/);
+});
+
+test("the chat is a main tab in Canvas's place, under the name it was given, and the bubble can be hidden", async ({ page }, info) => {
+	await open(page, { hash: "#/orbit" });
+	await page.getByRole("textbox", { name: "Name" }).fill("Luna");
+	await page.getByRole("textbox", { name: "Name" }).press("Enter");
+	await page.getByRole("switch", { name: "Show the floating bubble" }).click();
+	await page.evaluate(() => { location.hash = "#/cards"; });
+	const places = page.getByRole("navigation", { name: "Places" }).filter({ visible: true }).last();
+	await expect(places.getByRole("button", { name: "Canvas" })).toBeHidden();
+	await places.getByRole("button", { name: "Luna" }).click();
+	const panel = page.getByRole("region", { name: "Luna" });
+	await expect(panel).toBeVisible();
+	await expect(places.getByRole("button", { name: "Luna" })).toHaveAttribute("aria-current", "page");
+	await expect(panel.getByRole("button", { name: "Close" })).toBeHidden();
+	expect((await new AxeBuilder({ page }).include('[data-page="chat"]').analyze()).violations).toEqual([]);
+	await panel.getByRole("textbox", { name: "Message to Luna" }).fill("Hello");
+	await panel.getByRole("button", { name: "Send" }).click();
+	await expect(panel.locator(".orbit-chat__turn--orbit")).toHaveCount(1);
+	// The tabs stay under it on a phone.
+	if (info.project.name === "phone") await expect(places.getByRole("button", { name: "Home" })).toBeInViewport();
+	await places.getByRole("button", { name: "Cards" }).click();
+	await expect(panel).toBeHidden();
+	await expect(page.locator(".orbit-fab")).toBeHidden();
+});
+
+test("Ask Orbit has Same Space's place on an open card; Same Space is small beside it", async ({ page }) => {
+	await open(page, { hash: `#/note/${CARDS[0].id}` });
+	await page.getByRole("button", { name: "Ask Orbit" }).click();
+	await expect(chat(page).getByRole("button", { name: "Look at Trip to Baguio" })).toBeVisible();
+	await chat(page).getByRole("button", { name: "Close" }).click();
+	await expect(page.locator("#reader-space-small .reader__space-btn")).toBeVisible();
+	// One it may not read keeps Same Space where it was.
+	await page.evaluate((id) => { location.hash = `#/note/${id}`; }, CARDS[3].id);
+	await expect(page.locator("#reader-space .reader__space-btn")).toBeVisible();
+	await expect(page.getByRole("button", { name: "Ask Orbit" })).toHaveCount(0);
 });

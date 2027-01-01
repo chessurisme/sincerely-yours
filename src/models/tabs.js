@@ -11,13 +11,13 @@ export const MAX_TABS = 12;
 /** No more than this many panes side by side. */
 export const MAX_PANES = 8;
 
-const SETTINGS_RE = /^(settings|profile|notifications|display|ai|data|usage|extensions|legal|privacy|terms|about|trash|recovery|developer)(\/.+)?$/;
+const SETTINGS_RE = /^(settings|profile|notifications|display|ai|orbit|data|usage|extensions|legal|privacy|terms|about|trash|recovery|developer)(\/.+)?$/;
 /** Whether a route is one of the Settings pages (they share one tab). */
 export const isSettingsPath = (path) => SETTINGS_RE.test(path);
 
 /** Whether a route is a place a tab can hold. Only the editor slides over a tab instead. */
 export function isTabPath(path) {
-	return path === "home" || path === "cards" || path === "shelf" || path === "canvas" || path === "index" || /^(shelf|canvas|note|index)\/./.test(path) || isSettingsPath(path);
+	return path === "home" || path === "cards" || path === "shelf" || path === "canvas" || path === "chat" || path === "index" || /^(shelf|canvas|note|index)\/./.test(path) || isSettingsPath(path);
 }
 
 /** The colors a tab group can wear (names; views/strip.js and the CSS draw them). */

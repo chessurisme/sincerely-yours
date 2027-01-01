@@ -117,7 +117,8 @@
 .editor__tools:not(.pm-dock > *) {
 	display: none;
 }
-#editor-attach {
+#editor-attach,
+#editor-canvas {
 	flex: none;
 	width: 32px;
 	height: 32px;

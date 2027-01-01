@@ -99,6 +99,21 @@ export function mediumStory(url) {
 	return null;
 }
 
+/**
+ * A link that may be a Medium story on a publication's own address (uxdesign.cc):
+ * the same ID ends its path. Asked only once the site turned the server away.
+ */
+export function mediumElsewhere(url) {
+	let u;
+	try {
+		u = new URL(url);
+	} catch (_) {
+		return null;
+	}
+	const id = (/-([0-9a-f]{10,12})\/?$/.exec(u.pathname) || [])[1];
+	return id ? { id, feed: `${u.origin}/feed`, url: `${u.origin}${u.pathname}` } : null;
+}
+
 const TYPE_OF = { track: "music", song: "music", album: "album", playlist: "playlist" };
 
 /** The song, album or playlist a link is: { kind: "music", service, what, id, url }, or null. */

@@ -2,8 +2,8 @@
 // from two devices). Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanOrbit, extraColorOf, orbitFace } from "../src/models/orbit.js";
-import { addTurns, bringBackChat, chatCards, chatTitle, cleanChats, deleteChat, mergeChats, openChat, REST_MS, sentTurns } from "../src/models/orbit-chats.js";
+import { cleanName, cleanOrbit, extraColorOf, orbitFace } from "../src/models/orbit.js";
+import { addTurns, chatCards, chatTitle, cleanChats, deleteChat, mergeChats, openChat, REST_MS, restoreChat, trashChat, emptyOldChats, keptChats, changeOffer, sentTurns } from "../src/models/orbit-chats.js";
 import { compareSyncedSettings, loadSyncedSettings } from "../src/models/synced-settings.js";
 
 const at = (min) => new Date(Date.UTC(2027, 0, 1, 10, min)).toISOString();
@@ -11,7 +11,7 @@ const pair = (n, min, cards) => [{ id: `q${n}`, who: "me", text: `Question ${n}`
 const empty = cleanChats(null);
 
 test("Orbit's look is always one the app has, and each extra keeps its own color", () => {
-	assert.deepEqual(cleanOrbit({ look: "nope", color: 4, extra: "hat", extraColors: { bow: "pink", hat: "red", phones: "<b>" } }), { on: false, look: "glass", color: "teal", extra: "none", extraColors: { bow: "pink" } });
+	assert.deepEqual(cleanOrbit({ look: "nope", color: 4, extra: "hat", extraColors: { bow: "pink", hat: "red", phones: "<b>" } }), { on: false, name: "Orbit", bubble: true, tell: false, look: "glass", color: "teal", extra: "none", extraColors: { bow: "pink" } });
 	const bow = cleanOrbit({ extra: "bow", extraColors: { bow: "pink" } });
 	assert.equal(extraColorOf(bow), "pink");
 	assert.equal(extraColorOf({ ...bow, extra: "nerd" }), "black");
@@ -54,9 +54,6 @@ test("a deleted chat stays deleted on every device, unless it is brought back", 
 	const all = addTurns(addTurns(empty, "c1", pair(1, 0)), "c2", pair(2, 10));
 	const less = deleteChat(all, "c1", at(20));
 	assert.deepEqual(mergeChats(all, less).chats.map((c) => c.id), ["c2"]);
-	const back = bringBackChat(less, all.chats[1], at(20));
-	assert.deepEqual(back.chats.map((c) => c.id), ["c2", "c1"]);
-	assert.deepEqual(mergeChats(less, back).chats.map((c) => c.id), ["c2", "c1"]);
 });
 
 test("broken chats are left out", () => {
@@ -101,4 +98,36 @@ test("private and blocked cards never go, not even by their ID", () => {
 test("six pictures at most, each card's first before anyone's second", () => {
 	const pics = (...names) => note(names.join(), { body: names.map((n) => `![](https://x.test/${n}.png)`).join("\n") });
 	assert.deepEqual(picturesForOrbit([pics("a1", "a2", "a3", "a4", "a5", "a6", "a7"), pics("b1", "b2")]).map((s) => s.slice(15, 17)), ["a1", "b1", "a2", "b2", "a3", "a4"]);
+});
+
+test("a chat waits in the Trash for thirty days: another device sees it there, and it can come back", () => {
+	let all = addTurns(cleanChats(null), "c1", pair(1, 0));
+	all = addTurns(all, "c2", pair(2, 10));
+	const less = trashChat(all, "c2", at(20));
+	assert.deepEqual(keptChats(less).map((c) => c.id), ["c1"]);
+	assert.equal(openChat(less, Date.parse(at(21))).id, "c1");
+	assert.equal(mergeChats(all, less).chats.find((c) => c.id === "c2").trashedAt, at(20));
+	assert.deepEqual(keptChats(mergeChats(less, restoreChat(less, "c2", at(30)))).map((c) => c.id), ["c2", "c1"]);
+	assert.equal(emptyOldChats(less, Date.parse(at(20)) + 29 * 864e5), less);
+	const later = emptyOldChats(less, Date.parse(at(20)) + 31 * 864e5);
+	assert.deepEqual(later.chats.map((c) => c.id), ["c1"]);
+	assert.ok(later.gone.c2);
+});
+
+test("an offer taken stays taken, here and on another device", () => {
+	const turns = pair(1, 0);
+	turns[1].offers = [{ id: "o1", do: "create", title: "Tea" }, { id: "o2", do: "launch" }];
+	turns[1].replies = ["Yes", "Yes", "No"];
+	const all = addTurns(cleanChats(null), "c1", turns);
+	assert.deepEqual(all.chats[0].turns[1].offers, [{ id: "o1", do: "create", title: "Tea" }]);
+	assert.deepEqual(all.chats[0].turns[1].replies, ["Yes", "No"]);
+	const done = changeOffer(all, "c1", "o1", { done: "note-1" }, at(5));
+	assert.equal(mergeChats(all, done).chats[0].turns[1].offers[0].done, "note-1");
+	assert.equal(changeOffer(done, "c1", "o1", { done: "" }).chats[0].turns[1].offers[0].done, "");
+});
+
+test("a name is one short line", () => {
+	assert.equal(cleanName("  Luna \n <b> "), "Luna b");
+	assert.equal(cleanName("x".repeat(50)).length, 20);
+	assert.equal(cleanName("   "), "Orbit");
 });

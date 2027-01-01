@@ -3,6 +3,7 @@
 // card. What each kind of card gets: docs/wiki/ai.md.
 import * as attFiles from "./attachments.js";
 import { captionKey } from "../models/captions.js";
+import { noteType } from "../models/card-types.js";
 import { isPictureCard } from "../models/ai-auto.js";
 import { feelingText, pictureSources } from "../models/space.js";
 import { canvasPictures, wordsForAi } from "../models/words-for-ai.js";
@@ -167,7 +168,7 @@ export async function fillMissing(n, { only = (_, parts) => parts } = {}) {
 			else if (!parts.includes("summary")) patch.article = { facts: [] };
 		}
 		if (parts.includes("note")) {
-			const { card, status: got } = await summarizeNoteStatus({ type: n.canvas ? "canvas" : "note", title: n.title, text: wordsForAi(n), blobs: await boardPictures(n) });
+			const { card, status: got } = await summarizeNoteStatus({ type: n.canvas ? "canvas" : "note", kind: noteType(n), title: n.title, text: wordsForAi(n), blobs: await boardPictures(n) });
 			if (got === "ok") {
 				patch.summary = card.summary;
 				filled.push("summary");

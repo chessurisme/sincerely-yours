@@ -35,3 +35,29 @@
 	width: 100%;
 	height: 100%;
 }
+/* An answer nobody has looked at yet: on its tab, its floating face and its chat. */
+.orbit-unread :is([data-orbit-tab], .orbit-fab)::after {
+	content: "";
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--red);
+	box-shadow: 0 0 0 2px var(--cream);
+}
+.orbit-unread .tabbar__tab[data-orbit-tab],
+.orbit-unread .side__item[data-orbit-tab] {
+	position: relative;
+}
+.orbit-unread .side__item[data-orbit-tab]::after {
+	margin-left: auto;
+}
+.orbit-unread .tabbar__tab[data-orbit-tab]::after {
+	position: absolute;
+	top: 8px;
+	left: calc(50% + 6px);
+}
+.orbit-unread .orbit-fab::after {
+	position: absolute;
+	top: 1px;
+	right: 1px;
+}

@@ -2,6 +2,8 @@
 // when it is done, and how two devices' chats are put together. The fields:
 // docs/wiki/data-formats.md.
 
+import { cleanOffers } from "./orbit-offers.js";
+
 export const CHATS_KEY = "orbitChats";
 export const MAX_CARDS = 7; // in one chat
 export const MAX_QUESTION = 2000; // characters
@@ -15,6 +17,9 @@ export const REST_MS = 3 * 60 * 60 * 1000;
 // would reach the person's other devices, so they are asked to delete a few first.
 const FULL_CHARS = 1.2 * 1024 * 1024;
 const MAX_GONE = 500;
+/** A chat in the Trash goes for good after this many days, as a card does. */
+export const TRASH_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const str = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
 const time = (v) => (typeof v === "string" && Number.isFinite(Date.parse(v)) ? v : "");
@@ -23,12 +28,17 @@ const ids = (v) => [...new Set((Array.isArray(v) ? v : []).filter((x) => typeof 
 /** Notes as short single lines, each once. */
 export const cleanNotes = (list) => [...new Set((Array.isArray(list) ? list : []).map((x) => str(x, MAX_NOTE).replace(/\s+/g, " ").trim()).filter(Boolean))].slice(0, MAX_NOTES);
 
+/** The short answers Orbit puts on buttons when it has to ask something: up to four. */
+export const cleanReplies = (list) => [...new Set((Array.isArray(list) ? list : []).map((x) => str(x, 40).replace(/\s+/g, " ").trim()).filter(Boolean))].slice(0, 4);
+
 function cleanTurn(t) {
 	if (!t || typeof t !== "object" || typeof t.id !== "string" || !time(t.at)) return null;
 	const who = t.who === "orbit" ? "orbit" : "me";
 	const text = str(t.text, who === "me" ? MAX_QUESTION : MAX_ANSWER);
 	const cards = who === "me" ? ids(t.cards) : [];
-	return text || cards.length ? { id: t.id, who, text, at: t.at, ...(cards.length ? { cards } : {}) } : null;
+	const offers = who === "orbit" ? cleanOffers(t.offers) : [];
+	const replies = who === "orbit" ? cleanReplies(t.replies) : [];
+	return text || cards.length ? { id: t.id, who, text, at: t.at, ...(cards.length ? { cards } : {}), ...(offers.length ? { offers } : {}), ...(replies.length ? { replies } : {}) } : null;
 }
 
 function cleanChat(c) {
@@ -36,7 +46,7 @@ function cleanChat(c) {
 	const turns = (Array.isArray(c.turns) ? c.turns : []).map(cleanTurn).filter(Boolean);
 	if (!turns.length) return null;
 	const talkedAt = turns.at(-1).at;
-	return { id: c.id, changedAt: time(c.changedAt) || talkedAt, title: str(c.title, 120), notes: cleanNotes(c.notes), turns };
+	return { id: c.id, changedAt: time(c.changedAt) || talkedAt, title: str(c.title, 120), notes: cleanNotes(c.notes), turns, ...(time(c.trashedAt) ? { trashedAt: c.trashedAt } : {}) };
 }
 
 /** The setting as it should be, whatever was stored: { chats (newest first), gone: { id: when } }. */
@@ -81,7 +91,7 @@ function mergeChat(a, b) {
 
 /** The chat still going on: the newest, while it was talked in within REST_MS. Every other one is done. */
 export function openChat({ chats }, now = Date.now()) {
-	const chat = chats[0];
+	const chat = chats.find((c) => !c.trashedAt);
 	return chat && now - Date.parse(talkedAt(chat)) < REST_MS ? chat : null;
 }
 
@@ -107,15 +117,30 @@ export function addTurns(all, id, turns, notes) {
 	return cleanChats({ chats: [chat, ...all.chats.filter((c) => c.id !== id)], gone: all.gone });
 }
 
-/** The chats without `id`, with a mark so another device drops it too. */
-export function deleteChat(all, id, at = new Date().toISOString()) {
-	return settle(all.chats.filter((c) => c.id !== id), { ...all.gone, [id]: at });
+/** The chats to show, and the ones in the Trash (the last put there first). */
+export const keptChats = ({ chats }) => chats.filter((c) => !c.trashedAt);
+export const trashedChats = ({ chats }) => chats.filter((c) => c.trashedAt).sort((a, b) => (a.trashedAt < b.trashedAt ? 1 : -1));
+/** Days until a chat in the Trash goes for good. */
+export const daysLeft = (chat, now = Date.now()) => Math.max(0, Math.ceil(TRASH_DAYS - (now - Date.parse(chat.trashedAt)) / DAY_MS));
+
+const changeChat = (all, id, fn) => settle(all.chats.map((c) => (c.id === id ? fn(c) : c)), all.gone);
+
+/** The chats with `id` in the Trash. */
+export const trashChat = (all, id, at = new Date().toISOString()) => changeChat(all, id, (c) => ({ ...c, trashedAt: at, changedAt: at }));
+/** The chats with `id` out of the Trash again. */
+export const restoreChat = (all, id, at = new Date().toISOString()) => changeChat(all, id, ({ trashedAt: _was, ...c }) => ({ ...c, changedAt: at }));
+/** The chats without those past their days in the Trash; the same object when there are none. */
+export function emptyOldChats(all, now = Date.now()) {
+	return trashedChats(all).filter((c) => now - Date.parse(c.trashedAt) > TRASH_DAYS * DAY_MS).reduce((left, c) => deleteChat(left, c.id), all);
 }
 
-/** A deleted chat, back where it was: changed after the delete, so its mark no longer counts. */
-export function bringBackChat(all, chat, at = new Date().toISOString()) {
-	const stamp = all.gone[chat.id] >= at ? new Date(Date.parse(all.gone[chat.id]) + 1).toISOString() : at;
-	return settle([...all.chats.filter((c) => c.id !== chat.id), { ...chat, changedAt: stamp }], all.gone);
+/** The chats with one of Orbit's offers changed (taken, or taken back). */
+export const changeOffer = (all, chatId, offerId, change, at = new Date().toISOString()) =>
+	changeChat(all, chatId, (c) => ({ ...c, changedAt: at, turns: c.turns.map((t) => (t.offers?.some((o) => o.id === offerId) ? { ...t, offers: t.offers.map((o) => (o.id === offerId ? { ...o, ...change } : o)) } : t)) }));
+
+/** The chats without `id` for good, with a mark so another device drops it too. */
+export function deleteChat(all, id, at = new Date().toISOString()) {
+	return settle(all.chats.filter((c) => c.id !== id), { ...all.gone, [id]: at });
 }
 
 /** Every card the chat is about, each once. */

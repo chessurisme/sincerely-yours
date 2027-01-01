@@ -7,6 +7,7 @@
 // the browser instead, through the share target).
 import { uid } from "../../models/db.js";
 import { sniffType } from "../attachments.js";
+import { realTitle } from "../../models/stock-titles.js";
 import { mediaLinkOf } from "./link-kinds.js";
 import { ArticleError, fetchPage, getJSON } from "./page.js";
 import { videoLength } from "./video-length.js";
@@ -349,7 +350,9 @@ export async function fetchCarousel(link) {
 	const meta = (p) => (doc.querySelector(`meta[property="${p}"], meta[name="${p}"]`) || {}).content || "";
 	const pinUrl = (meta("og:url") || data.url).split("?")[0];
 	// Pinterest appends search suggestions to a pin's title ("Title | Hand written fonts in…"): only the title is kept.
-	const title = (((/"closeupUnifiedTitle":"((?:[^"\\]|\\.)*)"/.exec(data.html) || [])[1] || "").replace(/\\(.)/g, "$1") || meta("og:title")).split(/\s+\|\s+/)[0].trim();
+	const named = (((/"closeupUnifiedTitle":"((?:[^"\\]|\\.)*)"/.exec(data.html) || [])[1] || "").replace(/\\(.)/g, "$1") || meta("og:title")).split(/\s+\|\s+/)[0];
+	// "Check out this Pin from…" is no title.
+	const title = realTitle(named);
 	const slots = (arrayAfter(data.html, "carouselSlots") || []).filter((s) => s && typeof s === "object");
 	const big = (s) => ["images_1200x", "images_736x", "images_564x"].map((k) => s[k] && s[k].url).find((u) => /^https:\/\//.test(u || ""));
 	if (slots.length < 2) {

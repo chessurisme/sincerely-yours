@@ -40,11 +40,12 @@ Vercel serverless function: POST /api/summarize
   Who said or wrote a quotation saved without a name (src/controllers/quote-author.js).
   Answers { author, provider }: "" when the AI isn't sure.
 
-{ type: "chat", question, cards: [{ title, kind, text }], pictures, notes, turns, today }
+{ type: "chat", question, cards: [{ title, kind, text }], pictures, notes, turns, today, name }
   with Authorization: Bearer <Google access token>      (api/_chat.js)
   Orbit's answer about the cards a person picked. `turns`: the last messages,
-  { who: "me" | "orbit", text }. Answers { answer, notes, provider }; `notes`
-  is the whole list, to replace the one sent.
+  { who: "me" | "orbit", text }. Answers { answer, actions, replies, notes,
+  provider }; `notes` is the whole list, to replace the one sent. `actions`:
+  { do, cards (their numbers), title, text, words }, which the app offers as buttons.
   401 needs_sign_in, 451 not_here (only paid Gemini is allowed there),
   429 daily_limit (30 a day for each Google account) or slow_down.
 ~~~

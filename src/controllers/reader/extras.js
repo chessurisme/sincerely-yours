@@ -11,7 +11,7 @@ import { showSheet, toast } from "../../views/components/sheet.js";
 import { showLinkConfirm } from "../../views/dialogs.js";
 import { $ } from "../../views/dom.js";
 import { fillReader } from "../../views/reader/content.js";
-import { fillExtras } from "../../views/reader/extras.js";
+import { fillExtras, fillSpace } from "../../views/reader/extras.js";
 import { renderThread } from "../../views/thread/thread.js";
 import { markDirty } from "../sync.js";
 import { eventIcs, mapUrl } from "../../services/link-cards/structured-kinds.js";
@@ -133,6 +133,11 @@ function askToSignIn(id) {
 }
 
 export function initReaderExtras() {
+	// Ask Orbit (views/reader/extras.js): a new chat with this card in it. Drawn again when Orbit is turned on, off or renamed.
+	$("#reader-space").addEventListener("click", (e) => {
+		if (e.target.closest("[data-orbit-ask]")) document.dispatchEvent(new CustomEvent("orbit:ask", { detail: { id: currentReaderNote()?.id } }));
+	});
+	document.addEventListener("orbit:changed", () => currentReaderNote() && fillSpace(currentReaderNote()));
 	window.addEventListener("sy-ai-send", (e) => sendToAi(e.detail && e.detail.id, { again: !!(e.detail && e.detail.again) }));
 	// The lock in a card's AI button (views/reader/metadata.js): kept on the card, so it syncs.
 	window.addEventListener("sy-ai-lock", async (e) => {
