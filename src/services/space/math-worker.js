@@ -7,7 +7,7 @@
 // Messages in: { id, op, ... }. Out: { id, ok, result } or { id, ok: false, error }.
 import { SPACE_KEPT, SPACE_MATCH_MIN, SPACE_WEIGHTS } from "../../config/constants.js";
 import { db } from "../../models/db.js";
-import { cosine, entry, lookScore, meaningScore, neighborsOf, NONE, relationshipScore, tagWeights, threadParts, topEntries } from "../../models/space-score.js";
+import { cosine, entry, lookScore, meaningScore, neighborsOf, NONE, relationshipScore, surprisesOf, tagWeights, threadParts, topEntries } from "../../models/space-score.js";
 
 // short ID -> { id, t, l, pic, c } (numbers) merged with { tags, boxes, links, day, isPicture } (facts)
 const cards = new Map();
@@ -101,6 +101,13 @@ const OPS = {
 	async neighbors({ from, mix = SPACE_WEIGHTS, picturesOnly = false, types = null }) {
 		await load();
 		return neighborsOf(cards.get(from), cards.values(), weights, { mix, picturesOnly, types });
+	},
+	/** The same, and a few surprises from the cards it leaves out. */
+	async around({ from, mix = SPACE_WEIGHTS, picturesOnly = false, types = null }) {
+		await load();
+		const a = cards.get(from);
+		const near = neighborsOf(a, cards.values(), weights, { mix, picturesOnly, types });
+		return near && { near, surprises: picturesOnly || types ? [] : surprisesOf(a, cards.values(), weights, { skip: near.map((e) => e.to) }) };
 	},
 	/**
 	 * Cards that fit some words ("rainy window, warm light"): pictures by how

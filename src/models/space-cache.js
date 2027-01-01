@@ -16,6 +16,7 @@ const toWrite = new Set();
 const toDelete = new Set();
 let writeTimer = 0;
 const listeners = new Set();
+let version = 0; // moves on whenever any list changes
 
 const WRITE_EVERY_MS = 2000;
 
@@ -30,6 +31,7 @@ export function loadCache() {
 				for (const r of all) if (!rows.has(r.id)) rows.set(r.id, r);
 				loaded = true;
 				back = null;
+				version++;
 			})
 			.catch((e) => {
 				report("The saved connections could not be read", e, { level: "warn", part: "Same Space" });
@@ -39,6 +41,7 @@ export function loadCache() {
 }
 
 export const cacheLoaded = () => loaded;
+export const cacheVersion = () => version;
 
 /** A card's row: from memory, or (before the cache is read) from IndexedDB. */
 export async function listsFor(id) {
@@ -59,6 +62,7 @@ export function onCacheChange(fn) {
 }
 
 function changed(ids) {
+	version++;
 	for (const id of ids) {
 		toWrite.add(id);
 		toDelete.delete(id);
@@ -186,6 +190,7 @@ export const staleIds = () => [...rows.values()].filter((r) => r.stale).map((r) 
 /** Throws away every list (Rebuild, Delete the model, a wiped device). */
 export async function clearCache() {
 	rows.clear();
+	version++;
 	back = null;
 	toWrite.clear();
 	toDelete.clear();

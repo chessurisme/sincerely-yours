@@ -15,6 +15,7 @@ import { allNotesText } from "./annotation-pages.js";
 import { captionOf } from "./captions.js";
 import { pictureSources, withoutSpace } from "./space.js";
 import { cardsUnder } from "./index-rules.js";
+import { lostIds } from "./lost-cards.js";
 import { asksForPrivate, isPrivate, shownCards, withoutPrivate } from "./private-cards.js";
 
 // "cats || dogs": either word (or phrase in quotes) will do.
@@ -116,7 +117,7 @@ const FORMAT_ALIASES = { jpeg: "jpg", tiff: "tif", markdown: "md", "svg+xml": "s
 const WHEN_OPS = { on: "on", date: "on", saved: "on", when: "on", before: "before", until: "before", after: "after", since: "since" };
 
 // What "is:" can ask for.
-const IS_ALIASES = { done: "done", read: "done", watched: "done", finished: "done", unread: "todo", todo: "todo", undone: "todo", pinned: "pinned", pin: "pinned", link: "link", links: "link", saved: "link", note: "mine", notes: "mine", mine: "mine", written: "mine", untagged: "untagged", tagged: "tagged", listed: "listed", unlisted: "unlisted", boxed: "listed", unboxed: "unlisted", private: "private", hidden: "private", nsfw: "private", nested: "nested", main: "main" };
+const IS_ALIASES = { done: "done", read: "done", watched: "done", finished: "done", unread: "todo", todo: "todo", undone: "todo", pinned: "pinned", pin: "pinned", link: "link", links: "link", saved: "link", note: "mine", notes: "mine", mine: "mine", written: "mine", untagged: "untagged", tagged: "tagged", listed: "listed", unlisted: "unlisted", boxed: "listed", unboxed: "unlisted", private: "private", hidden: "private", nsfw: "private", nested: "nested", main: "main", lost: "lost", lonely: "lost" };
 
 // The Indexes with every card they reach, their sections' too: made once for
 // each state.indexes (a new array on every change), not once a card.
@@ -143,6 +144,7 @@ const IS = {
 	nested: (n) => sitsOnCard(state.notes, n),
 	main: (n) => !sitsOnCard(state.notes, n),
 	unlisted: (n) => !inAnyIndex(n),
+	lost: (n) => lostIds().has(n.id),
 };
 
 /** Whether a card's emotions answer one "mood:": a color, a group (pleasant, high…), an emotion, or the start of one. */
@@ -472,7 +474,8 @@ export function searchNotes(notes, q) {
 	if (!asksForPrivate(query)) notes = withoutPrivate(notes);
 	// The same list of notes (a note added, changed or removed makes a new
 	// list, or a longer one) and a search that only grew.
-	const same = last && last.notes === notes && last.count === notes.length;
+	// Lost cards change as Same Space places cards, with the list of notes still the same.
+	const same = last && last.notes === notes && last.count === notes.length && !query.is.includes("lost");
 	const pool = same && narrows(last.query, query) ? last.found : notes;
 	let found = pool.filter((n) => matches(n, query));
 	fuzzy = false;

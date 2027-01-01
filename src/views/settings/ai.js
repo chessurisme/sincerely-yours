@@ -27,7 +27,7 @@ function setBar(bar, fill, frac) {
 
 /**
  * Paints the page. `info`: { cards, placed, total, wantPicture, wifiOnly,
- * lostStar, nebulas, bytes, waiting }.
+ * lostStar, nebulas, lost, bytes, waiting }.
  */
 export function renderAiPage(info) {
 	const d = models.download;
@@ -71,6 +71,8 @@ export function renderAiPage(info) {
 	$("#toggle-space-star").setAttribute("aria-checked", String(info.lostStar));
 	$("#space-nebulas-value").textContent = info.nebulas ? `${info.nebulas}` : "";
 	$("#space-nebulas-btn").setAttribute("aria-disabled", String(!info.nebulas));
+	$("#space-lost-value").textContent = info.lost ? `${info.lost}` : "";
+	$("#space-lost-btn").setAttribute("aria-disabled", String(!info.lost));
 	$("#space-rebuild-btn").setAttribute("aria-disabled", String(!models.text || !!d));
 	$("#space-delete-btn").setAttribute("aria-disabled", String(!models.text && !info.bytes));
 	$("#space-delete-value").textContent = info.bytes ? `frees ${mb(info.bytes)} MB` : "";
