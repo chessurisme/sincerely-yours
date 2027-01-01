@@ -233,14 +233,14 @@ export function summarizeNoteStatus(n) {
 	return run.catch(noted("The AI could not sum up a note", { part: "AI" }, { card: null, status: "failed" }));
 }
 
-async function summarizeNote({ type = "note", title, text, blobs = [] }) {
+async function summarizeNote({ type = "note", kind = type, title, text, blobs = [] }) {
 	const keep = (status) => ({ card: null, status });
 	// The person's own writing goes only as their pictures do (COPPA: services/ai-gate.js).
 	if (!(await picturesMayGo())) return keep("needs_sign_in");
 	const u = await summaryUsage();
 	if (u.pausedUntil > Date.now() || u.calls >= DAILY) return keep("busy");
 	const { pictures } = await allSendable(blobs);
-	const input = { type, title: (title || "").slice(0, 500), text: (text || "").slice(0, MAX_TEXT), ...(pictures.length ? { pictures } : {}) };
+	const input = { type, kind, title: (title || "").slice(0, 500), text: (text || "").slice(0, MAX_TEXT), ...(pictures.length ? { pictures } : {}) };
 	if (!input.text.trim() && !input.title.trim() && !pictures.length) return keep("empty");
 	const small = pictures.length ? (await Promise.all(blobs.map(historyPicture))).filter(Boolean) : [];
 	let res;
@@ -321,7 +321,7 @@ async function summarize(a) {
 	// A song's, album's or playlist's lyrics from LRCLIB (models/lyrics-for-ai.js): the summary and its feelings come from its words.
 	const lyrics = typeof a.lyrics === "string" && ["music", "album", "playlist"].includes(type) ? a.lyrics.slice(0, MAX_LYRICS) : "";
 	const { pictures, pieces } = locked ? { pictures: [], pieces: [] } : await allSendable(files);
-	const input = { type, title: a.title || "", text: cardText(a), details: cardDetails(a), ...(lyrics ? { lyrics } : {}), pictures, ...(pictures.length ? { pieces: pieces.filter(Boolean) } : {}) };
+	const input = { type, kind: a.type || a.kind, title: a.title || "", text: cardText(a), details: cardDetails(a), ...(lyrics ? { lyrics } : {}), pictures, ...(pictures.length ? { pieces: pieces.filter(Boolean) } : {}) };
 	// A card that is its pictures is never summed up from its site's name alone.
 	if (!input.text && !input.pictures.length && !lyrics && (!input.details || files.length)) return keep(locked ? "needs_sign_in" : "empty");
 	const small = input.pictures.length ? (await Promise.all(files.map(historyPicture))).filter(Boolean) : [];

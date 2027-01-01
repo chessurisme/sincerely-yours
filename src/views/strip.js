@@ -11,6 +11,7 @@ import { findIndex } from "../models/indexes.js";
 import { typeIcon } from "../models/card-types.js";
 import { cardType } from "../models/note.js";
 import { shortName } from "../models/on-this-day.js";
+import { orbitName } from "../models/orbit-on.js";
 import { state } from "../models/state.js";
 import { composer, parkedEdits } from "../models/composer-session.js";
 import { session } from "../models/reader-session.js";
@@ -27,11 +28,12 @@ const root = document.documentElement;
 
 const PLACES = { home: ["house", "Home"], cards: ["playing-cards-fan", "Cards"], canvas: ["grip", "Canvas"], index: ["list-tree", "Index"] };
 
-const SETTINGS_NAMES = { settings: "Settings", profile: "Profile", notifications: "Notifications", display: "Display", ai: "AI", data: "Security & Data", usage: "Usage", extensions: "Extensions", legal: "Legal", privacy: "Privacy", terms: "Terms", about: "About", trash: "Trash", developer: "Developer" };
+const SETTINGS_NAMES = { settings: "Settings", profile: "Profile", notifications: "Notifications", display: "Display", ai: "AI", orbit: "Orbit", data: "Security & Data", usage: "Usage", extensions: "Extensions", legal: "Legal", privacy: "Privacy", terms: "Terms", about: "About", trash: "Trash", developer: "Developer" };
 
 /** A tab's icon key, name, and whether it uses the shared card-type icon. */
 function placeOf(path) {
 	if (PLACES[path]) return PLACES[path];
+	if (path === "chat") return ["circle", orbitName()];
 	if (isSettingsPath(path)) {
 		const head = path.split("/")[0];
 		return [head === "trash" ? "trash" : "settings", SETTINGS_NAMES[head] || "Settings"];

@@ -1,15 +1,17 @@
-// The floating face: Orbit in a round button, at the bottom left of Home, Cards and Index.
-// A tap opens the chat (controllers/orbit/chat.js, loaded then). Loaded once the app is
+// The floating face: Orbit in a round button with no ring, at the bottom left of Home, Cards
+// and Index, unless it is hidden in Settings > Orbit. Also its name and red dot wherever they
+// show: the tabs at a phone's foot, the side panel. A tap opens the chat (controllers/orbit/chat.js, loaded then). Loaded once the app is
 // up and quiet (src/main.js).
 import "../../styles/components/orbit-face.css";
-import { orbitOn, readOrbitOn } from "../../models/orbit-on.js";
+import { orbitName, orbitOn, readOrbitOn } from "../../models/orbit-on.js";
 import { report } from "../../models/problems.js";
 import { toast } from "../../views/components/sheet.js";
 import { showOrbit } from "../../views/orbit/alive.js";
+import { markOrbit } from "../../views/side.js";
 import { parseHash } from "../route.js";
-import { faceNow, onOrbit, orbit, readOrbit } from "./mood.js";
+import { faceNow, onOrbit, orbit, readOrbit, readUnread } from "./mood.js";
 
-const SAYS = { wait: "Chat with Orbit", think: "Chat with Orbit, which is thinking", answer: "Chat with Orbit, which has an answer", rest: "Chat with Orbit, which is resting" };
+const SAYS = { wait: "", think: ", which is thinking", answer: ", which has an answer", rest: ", which is resting" };
 let face = null;
 let open = false; // the chat is open: its own Orbit is enough
 
@@ -17,7 +19,7 @@ let open = false; // the chat is open: its own Orbit is enough
 const belongs = (path) => path === "home" || path === "cards" || path === "index" || path.startsWith("index/");
 
 function place() {
-	face.hidden = open || !orbitOn() || !belongs(parseHash().path);
+	face.hidden = open || !orbitOn() || !orbit.look.bubble || !belongs(parseHash().path);
 }
 
 /** Opens the chat, with a card for a new one when it was asked about (a card's Ask Orbit). */
@@ -40,7 +42,9 @@ export async function openOrbit(cardId = "") {
 
 function paint() {
 	showOrbit(face, { ...faceNow(), round: true });
-	face.setAttribute("aria-label", SAYS[orbit.mood]);
+	const name = orbitName();
+	face.setAttribute("aria-label", `Chat with ${name}${orbit.unread ? ", which has a new answer" : SAYS[orbit.mood]}`);
+	markOrbit({ on: orbitOn(), name, unread: !!orbit.unread });
 }
 
 export async function initOrbitFace() {
@@ -55,12 +59,13 @@ export async function initOrbitFace() {
 	// A new look, or turned on or off: here, or on another device.
 	const again = async () => {
 		await readOrbitOn();
-		place();
 		await readOrbit();
+		place();
 	};
 	window.addEventListener("sy-orbit", again);
 	window.addEventListener("sy-settings-synced", (e) => e.detail?.includes("orbit") && again());
 	onOrbit(paint);
 	await readOrbit();
+	await readUnread();
 	place();
 }

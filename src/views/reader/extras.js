@@ -4,6 +4,8 @@
 // song. A song's or a recording's lyrics are in the Lyrics tab beside the
 // card (./lyrics.js).
 import { cardType, doneLabel, doneWords, isDocument, isLocalAudio } from "../../models/note.js";
+import { orbitName, orbitOn } from "../../models/orbit-on.js";
+import { mayAsk } from "../../models/orbit-words.js";
 import { cardsToGo, spaceReady } from "../../models/space.js";
 import { state } from "../../models/state.js";
 import { $ } from "../dom.js";
@@ -15,17 +17,36 @@ import { parseCodeNote, parseContactNote } from "../../utils/note-kinds.js";
 
 const cta = $("#reader-cta");
 const spaceBox = $("#reader-space");
+const smallSpace = $("#reader-space-small");
 
-/** The rainbow Same Space button, on every card. Faded (no shimmer) until there are 50 cards. */
-function fillSpace() {
+/**
+ * The rainbow Same Space button, on every card. Faded (no shimmer) until there are 50 cards.
+ * With Orbit on, "Ask Orbit" takes its place and it goes small, beside Send to AI; a card Orbit may not read keeps it where it was.
+ */
+export function fillSpace(n) {
 	const b = document.createElement("button");
 	b.type = "button";
 	const open = spaceReady(state.notes.length);
-	b.className = `reader__space-btn${open ? "" : " reader__space-btn--locked"}`;
+	const ask = orbitOn() && mayAsk(n);
+	b.className = `reader__space-btn${open ? "" : " reader__space-btn--locked"}${ask ? " reader__space-btn--small" : ""}`;
 	b.dataset.spaceOpen = "";
-	b.innerHTML = `<svg class="icon icon--16" aria-hidden="true"><use href="#i-galaxy" /></svg><span>Same Space</span>`;
+	b.innerHTML = `<svg class="icon icon--16" aria-hidden="true"><use href="#i-galaxy" /></svg>${ask ? "" : "<span>Same Space</span>"}`;
 	b.setAttribute("aria-label", open ? "Same Space: cards that feel close to this one" : `Same Space opens at 50 cards, ${cardsToGo(state.notes.length)} to go`);
-	spaceBox.replaceChildren(b);
+	smallSpace.replaceChildren(...(ask ? [b] : []));
+	smallSpace.hidden = !ask;
+	if (ask) b.title = "Same Space";
+	spaceBox.replaceChildren(ask ? askButton() : b);
+}
+
+/** Opens a chat with this card in it already (controllers/reader/extras.js hears the tap). */
+function askButton() {
+	const b = document.createElement("button");
+	b.type = "button";
+	b.className = "reader__ask-btn";
+	b.dataset.orbitAsk = "";
+	b.innerHTML = `<svg class="icon icon--16" aria-hidden="true"><use href="#i-circle" /></svg><span></span>`;
+	b.querySelector("span").textContent = `Ask ${orbitName()}`;
+	return b;
 }
 
 function button(action, label, icon, primary = false) {
@@ -75,7 +96,7 @@ export function fillExtras(n) {
 	}
 	cta.replaceChildren(...btns);
 	cta.hidden = !btns.length;
-	fillSpace();
+	fillSpace(n);
 
 	fillLyrics(n);
 	fillTranscript(n);

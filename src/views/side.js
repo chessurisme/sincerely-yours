@@ -2,6 +2,7 @@
 // phone opening and closing. controllers/side.js wires it; views/pins.js
 // fills its list of pinned cards.
 import { $, $$ } from "./dom.js";
+import { assumeOrbit } from "../models/orbit-on.js";
 import { computer } from "./media-queries.js";
 
 export const side = $("#side");
@@ -112,9 +113,41 @@ export function markSide(path) {
 	tabbar.inert = !tabs.some((el) => el.dataset.tabPlace === place);
 	if (covered) return;
 	// Over an Index's page, which is a page over the view; under every other page.
-	tabbar.classList.toggle("tabbar--over", place === "index");
+	tabbar.classList.toggle("tabbar--over", place === "index" || place === "chat");
 	for (const el of tabs) {
 		if (el.dataset.tabPlace === place) el.setAttribute("aria-current", "page");
 		else el.removeAttribute("aria-current");
 	}
+}
+
+/**
+ * Orbit's place among the tabs: its chat stands where Canvas was while it is on, under the
+ * name the person gave it. Kept in localStorage, so the next start draws the right tabs at once.
+ */
+export function markOrbit({ on, name, unread = false }) {
+	document.documentElement.classList.toggle("orbit-on", on);
+	for (const el of document.querySelectorAll("[data-orbit-tab]")) {
+		el.setAttribute("aria-label", unread ? `${name}, new answer` : name);
+		const words = el.querySelector("[data-orbit-name]");
+		if (words) words.textContent = name;
+	}
+	try {
+		if (on) localStorage.setItem("sy_orbit", name);
+		else localStorage.removeItem("sy_orbit");
+	} catch (_) {
+		/* storage blocked: the tabs change a moment after the start instead */
+	}
+}
+
+/** Orbit's tab as it was when the app was last open. */
+export function markOrbitEarly() {
+	let name = "";
+	try {
+		name = localStorage.getItem("sy_orbit") || "";
+	} catch (_) {
+		/* storage blocked: see markOrbit */
+	}
+	if (!name) return;
+	assumeOrbit(name);
+	markOrbit({ on: true, name });
 }

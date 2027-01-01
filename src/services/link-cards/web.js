@@ -1,13 +1,12 @@
 // Any other web page: the article on it, or the page's title, description
 // and picture, read by Firecrawl or for free.
-import { withoutFluff } from "../../models/summary.js";
 import { bareSrc } from "../../utils/picture-width.js";
 import { splitByline, SUBSTACK_CHROME, trimLeftovers } from "../../utils/article-text.js";
 import { cleanContent, defuddle, textLength, trimEdges } from "./clean-page.js";
 import { fetchImage, fetchPdf, fetchVideo } from "./files.js";
 import { firecrawl, FirecrawlUnavailable } from "./firecrawl.js";
 import { imageAsDataURL } from "./image-data.js";
-import { mediumStory } from "./link-kinds.js";
+import { mediumElsewhere, mediumStory } from "./link-kinds.js";
 import { fetchFreedium, fetchMedium } from "./medium.js";
 import { ArticleError, fetchPage } from "./page.js";
 import { shopCard, shopLinkOf, shopShortLink } from "./shops.js";
@@ -54,16 +53,20 @@ export async function fetchWeb({ url }, opts = {}) {
 	if (short) return shortShopLink(url, short, opts);
 	const medium = mediumStory(url);
 	if (!medium) return pageCard(url, opts);
-	// Medium: Freedium first; if it's down, Medium's own feed (its latest
-	// stories), then the Archive's copy of the page.
 	try {
-		return await fetchFreedium(medium);
-	} catch (_) {}
-	try {
-		return await fetchMedium(medium);
+		return await mediumCard(medium);
 	} catch (e) {
 		if (!e.permanent) throw e;
 		return articleFromPage(await fetchArchived(medium.url));
+	}
+}
+
+/** A Medium story: Freedium first; if it's down, Medium's own feed (its latest stories). */
+async function mediumCard(medium) {
+	try {
+		return await fetchFreedium(medium);
+	} catch (_) {
+		return fetchMedium(medium);
 	}
 }
 
@@ -124,6 +127,19 @@ async function pageCard(url, opts) {
 	// A short link (s.shopee.ph, s.lazada.com.ph) that led to a shop's product.
 	const landed = !opts.shop && shopLinkOf((data && data.url) || (failed && failed.url) || "");
 	if (landed) return shopFromPage(landed.url, landed, opts);
+	// A publication on Medium with an address of its own turns the server away as Medium does.
+	const elsewhere = failed && failed.blocked && mediumElsewhere(url);
+	if (elsewhere) {
+		const story = await mediumCard(elsewhere).catch(() => null);
+		// A feed with only the story's start is the last thing to settle for.
+		if (story && story.body.length > 1000) return story;
+		if (story) return pageCardPast(url, data, failed, opts).catch(() => story);
+	}
+	return pageCardPast(url, data, failed, opts);
+}
+
+/** The rest of pageCard(): what the page says it is, then Firecrawl, then the free ways. */
+async function pageCardPast(url, data, failed, opts) {
 	// No such page (404), or another kind of file: nothing to read, unless
 	// Firecrawl (which reads pages the server can't) gets a go first.
 	if (failed && failed.permanent && !failed.blocked && !opts.firecrawl) throw failed;
@@ -423,7 +439,7 @@ async function webFromFirecrawl(url, hint = "") {
 		license: "",
 		title,
 		description: /\p{L}/u.test(description) ? description : "",
-		summary: withoutFluff(j.summary),
+		summary: (j.summary || "").trim(),
 		tags: Array.isArray(j.tags) ? j.tags : [],
 		url: finalUrl,
 		lang: (m.language || dm.language || "").split(/[-_]/)[0].toLowerCase(),

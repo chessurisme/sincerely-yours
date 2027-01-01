@@ -2,7 +2,7 @@
 // AI and Google are stood in for; nothing leaves the test.
 import { test, expect } from "@playwright/test";
 
-const OLD = "This article explains how to ship an app.";
+const OLD = "This note explains how to ship an app.";
 const NEW = "Seven checks stop others from copying your app.\n\n### Checklist Items\n- [ ] Logic on the server\n- [ ] Source maps off ![x](https://tracker.test/a.png)";
 
 const kept = (page) =>
@@ -40,9 +40,13 @@ test("a summary's points can be ticked, edited and made again", async ({ page })
 	await page.goto("/#/note/sum-1");
 	await page.reload();
 	const box = page.locator("#reader-summary");
-	// An old summary still shows, and is made again with one press.
+	const again = async () => {
+		await page.locator("#reader-more").click();
+		await page.getByRole("menuitem", { name: /Generate Summary Again/ }).click();
+	};
+	// An old summary still shows, and is made again from the card's menu.
 	await expect(box).toContainText(OLD);
-	await box.getByRole("button", { name: "Write the summary again with AI" }).click();
+	await again();
 	await expect(box.getByRole("heading", { name: "Checklist Items" })).toBeVisible();
 	expect(outside).not.toContain("tracker.test");
 	// Ticked in place, and now the person's.
@@ -70,6 +74,6 @@ test("a summary's points can be ticked, edited and made again", async ({ page })
 	await expect(box.getByRole("listitem")).toHaveText(["Passport", "Charger"]);
 	expect((await kept(page)).summary).toBe("Pack for the trip.\n\n1. Passport\n2. Charger");
 	// The person's own words are only replaced after the sheet says so.
-	await box.getByRole("button", { name: "Write the summary again with AI" }).click();
+	await again();
 	await expect(page.getByRole("button", { name: "Regenerate" })).toBeVisible();
 });

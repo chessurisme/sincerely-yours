@@ -44,15 +44,16 @@ export async function checkDue() {
   }
 }
 
-async function show(r) {
-  const title = 'Sincerely Yours';
-  const body = `${timeOfDayLabel(r.hour)} check-in. A few honest lines are enough.`;
-  const opts = { body, icon: '/assets/app-icons/icon-192.png', badge: '/assets/app-icons/icon-192.png', tag: 'sy-' + r.id, renotify: false };
+const show = (r) => notify(`${timeOfDayLabel(r.hour)} check-in. A few honest lines are enough.`, 'sy-' + r.id);
+
+/** Shows a notification. Only once the person allowed them (askPermission). A tap brings the app back (src/sw.js). */
+export async function notify(body, tag, title = 'Sincerely Yours') {
+  const opts = { body, icon: '/assets/app-icons/icon-192.png', badge: '/assets/app-icons/icon-192.png', tag, renotify: false };
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg && reg.showNotification) return reg.showNotification(title, opts);
   } catch (_) { /* fall through */ }
-  try { new Notification(title, opts); } catch (e) { report("A reminder could not be shown", e, { level: "warn", part: "Reminders" }); /* iOS Safari needs the SW path */ }
+  try { new Notification(title, opts); } catch (e) { report("A notification could not be shown", e, { level: "warn", part: "Reminders" }); /* iOS Safari needs the SW path */ }
 }
 
 

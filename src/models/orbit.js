@@ -45,16 +45,22 @@ export const EXTRA_COLORS = [
 	{ id: "black", label: "Black", hex: "#1d2422" },
 ];
 
+export const ORBIT_NAME = "Orbit";
+const MAX_NAME = 20;
+/** A name as it is kept: one short line, or "Orbit" when none was typed. */
+export const cleanName = (v) => (typeof v === "string" ? [...v.replace(/[\s<>]+/g, " ").trim()].slice(0, MAX_NAME).join("").trim() : "") || ORBIT_NAME;
+
 const one = (list, id) => list.find((x) => x.id === id) || list[0];
 
-/** The setting as it should be, whatever was stored: { on, look, color, extra, extraColors: { bow: "pink" } }. */
+/** The setting as it should be, whatever was stored: { on, name, bubble, tell, look, color, extra, extraColors: { bow: "pink" } }.
+ * `bubble`: its face floats over the app. `tell`: a notification when an answer comes while the app is away. */
 export function cleanOrbit(raw) {
 	const r = raw && typeof raw === "object" ? raw : {};
 	const picked = r.extraColors && typeof r.extraColors === "object" ? r.extraColors : {};
 	const extraColors = {};
 	// Each extra keeps its own color, so a pink bow stays pink after the glasses were tried on.
 	for (const { id } of EXTRAS) if (EXTRA_COLORS.some((c) => c.id === picked[id])) extraColors[id] = picked[id];
-	return { on: r.on === true, look: one(LOOKS, r.look).id, color: one(COLORS, r.color).id, extra: one(EXTRAS, r.extra).id, extraColors };
+	return { on: r.on === true, name: cleanName(r.name), bubble: r.bubble !== false, tell: r.tell === true, look: one(LOOKS, r.look).id, color: one(COLORS, r.color).id, extra: one(EXTRAS, r.extra).id, extraColors };
 }
 
 /** The color the extra is worn in: its id in EXTRA_COLORS, "" when nothing is worn. */

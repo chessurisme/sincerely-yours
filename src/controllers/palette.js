@@ -35,6 +35,7 @@ const ACTIONS = [
 	{ title: "Cards", icon: "playing-cards-fan", run: () => go("cards") },
 	{ title: "Index", icon: "list-tree", run: () => go("index") },
 	{ title: "Canvas", icon: "grip", run: () => go("canvas") },
+	{ title: "Chat with Orbit", icon: "circle", run: () => go("chat") },
 	{ title: "Settings", icon: "settings", run: () => go("settings") },
 ];
 

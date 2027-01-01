@@ -2,22 +2,15 @@
 // from and a card looked at. Everything the person or the AI wrote is set as text, never
 // as HTML. What the taps do: controllers/orbit/chat.js.
 import "../../styles/components/orbit-chat.css";
-import { chatCards, MAX_QUESTION, openChat, talkedAt } from "../../models/orbit-chats.js";
+import { chatCards, daysLeft, keptChats, MAX_QUESTION, openChat, talkedAt, trashedChats } from "../../models/orbit-chats.js";
 import { shortName } from "../../models/on-this-day.js";
+import { orbitName } from "../../models/orbit-on.js";
 import { mayAsk } from "../../models/orbit-words.js";
 import { state } from "../../models/state.js";
 import { dayShortLabel } from "../../utils/dates.js";
 import { clockTime } from "../../utils/format.js";
 import { tileEl } from "../cards/card.js";
-
-const icon = (name, size = 24) => `<svg class="icon icon--${size}" aria-hidden="true"><use href="#i-${name}" /></svg>`;
-
-function el(tag, cls, text) {
-	const e = document.createElement(tag);
-	if (cls) e.className = cls;
-	if (text !== undefined) e.textContent = text;
-	return e;
-}
+import { answerEl, button, el, icon, offerEl, repliesEl } from "./pieces.js";
 
 /** The frame, hidden until it is opened. */
 export function buildChat() {
@@ -29,9 +22,10 @@ export function buildChat() {
 	panel.setAttribute("aria-labelledby", "orbit-chat-name");
 	panel.innerHTML = `
 		<header class="orbit-chat__top">
-			<button class="iconbtn" type="button" data-do="list" aria-label="All chats" title="All chats">${icon("menu", 20)}</button>
-			<button class="orbit-chat__me" type="button" data-do="poke" aria-label="Play with Orbit"></button>
-			<div class="orbit-chat__who"><h2 id="orbit-chat-name">Orbit</h2><p class="orbit-chat__mood" role="status"></p></div>
+			<button class="iconbtn orbit-chat__side" type="button" data-side-open aria-label="Open the menu">${icon("menu", 20)}</button>
+			<button class="iconbtn" type="button" data-do="list" aria-label="All chats" title="All chats">${icon("history", 20)}</button>
+			<button class="orbit-chat__me" type="button" data-do="poke" ></button>
+			<div class="orbit-chat__who"><h2 id="orbit-chat-name"></h2><p class="orbit-chat__mood" role="status"></p></div>
 			<button class="iconbtn" type="button" data-do="new" aria-label="New chat" title="New chat">${icon("square-pen", 20)}</button>
 			<button class="iconbtn" type="button" data-do="close" aria-label="Close" title="Close">${icon("x", 20)}</button>
 		</header>
@@ -49,13 +43,22 @@ export function buildChat() {
 			<div class="orbit-chat__picked" hidden></div>
 			<div class="orbit-chat__write">
 				<button class="iconbtn" type="button" data-do="pick" aria-label="Add cards" title="Add cards">${icon("plus", 20)}</button>
-				<textarea rows="1" maxlength="${MAX_QUESTION}" aria-label="Message to Orbit" placeholder="Ask about your cards" enterkeyhint="send"></textarea>
+				<textarea rows="1" maxlength="${MAX_QUESTION}" placeholder="Ask about your cards" enterkeyhint="send"></textarea>
 				<button class="orbit-chat__send" type="submit" aria-label="Send" title="Send">${icon("arrow-up", 20)}</button>
 			</div>
-			<p class="orbit-chat__warn">Google may read this, so keep private things out. Orbit can make mistakes, so check it.</p>
+			<p class="orbit-chat__warn">Google may read this, so keep private things out. <span data-orbit-name></span> can make mistakes, so check it.</p>
 		</form>`;
 	document.body.append(panel);
 	return panel;
+}
+
+/** Puts the name the person gave it everywhere the chat says it. */
+export function paintName(panel) {
+	const name = orbitName();
+	panel.querySelector("#orbit-chat-name").textContent = name;
+	panel.querySelector(".orbit-chat__me").setAttribute("aria-label", `Play with ${name}`);
+	panel.querySelector("textarea").setAttribute("aria-label", `Message to ${name}`);
+	panel.querySelector(".orbit-chat__warn [data-orbit-name]").textContent = name;
 }
 
 const VIEWS = ["talk", "list", "pick", "see"];
@@ -98,41 +101,25 @@ function cardsRow(ids, options) {
 	return row;
 }
 
-/** An answer's plain text: paragraphs, and lines that start with "- " or "1." as a list. */
-function answerEl(text) {
-	const box = el("div", "orbit-chat__answer");
-	let list = null;
-	for (const raw of text.split("\n")) {
-		const line = raw.trim();
-		const item = /^(?:[-•*]|(\d{1,2})[.)])\s+(.*)$/.exec(line);
-		if (!item) {
-			list = null;
-			if (line) box.append(el("p", "", line));
-			continue;
-		}
-		const tag = item[1] ? "ol" : "ul";
-		if (list?.localName !== tag) {
-			list = el(tag);
-			if (item[1]) list.start = Number(item[1]);
-			box.append(list);
-		}
-		list.append(el("li", "", item[2]));
-	}
-	return box;
-}
-
-function turnEl(t) {
+/**
+ * One message. For Orbit's: `fresh`, it came just now, so its words fade in; `titles`, the
+ * names of the chat's cards; `last`, nothing was said after it, so its quick replies still
+ * fit; `list(offer)` gives what a list of found cards needs (pieces.js).
+ */
+function turnEl(t, { fresh = false, titles = [], last = false, list } = {}) {
 	const row = el("div", `orbit-chat__turn orbit-chat__turn--${t.who}`);
-	row.append(el("span", "sr-only", t.who === "me" ? "You:" : "Orbit:"));
+	row.append(el("span", "sr-only", t.who === "me" ? "You:" : `${orbitName()}:`));
 	if (t.cards?.length) row.append(cardsRow(t.cards));
-	if (t.text) row.append(t.who === "me" ? el("p", "orbit-chat__said", t.text) : answerEl(t.text));
+	if (t.text) row.append(t.who === "me" ? el("p", "orbit-chat__said", t.text) : answerEl(t.text, { titles, fresh }));
+	for (const o of t.offers || []) row.append(offerEl(o, list(o)));
+	if (last && t.replies?.length) row.append(repliesEl(t.replies));
 	return row;
 }
 
 /** The notes Orbit keeps, folded at the top. */
 function notesEl(notes) {
 	const box = el("details", "orbit-chat__notes");
-	const head = el("summary", "", `Orbit's notes (${notes.length})`);
+	const head = el("summary", "", `${orbitName()}'s notes (${notes.length})`);
 	const list = el("ul");
 	list.append(...notes.map((n) => el("li", "", n)));
 	box.append(head, list);
@@ -143,9 +130,10 @@ const SHOWN = 30; // messages drawn at a time: a chat of hundreds would take sec
 
 /**
  * The messages, the newest ones; `pages` is how many times older ones were asked for, `older` whether that is why it is drawn now. `chat` is null for a new one; `pending` is the question being answered
- * ({ text, cards }); `trouble` is { text, signIn } when it could not be.
+ * ({ text, cards }); `trouble` is { text, signIn } when it could not be. `fresh` is the ID of an
+ * answer that just came; `stay`: only a box in it changed, so it stays where it is.
  */
-export function paintTalk(panel, { chat, pending, trouble, pages = 0, older = false }) {
+export function paintTalk(panel, { chat, pending, trouble, pages = 0, older = false, fresh = "", stay = false, list }) {
 	const talk = panel.querySelector(".orbit-chat__talk");
 	const wasOpen = !!talk.querySelector(".orbit-chat__notes")?.open;
 	const parts = [];
@@ -158,9 +146,10 @@ export function paintTalk(panel, { chat, pending, trouble, pages = 0, older = fa
 		more.dataset.do = "older";
 		parts.push(more);
 	}
-	parts.push(...turns.map(turnEl));
+	const titles = chatCards(chat).map(noteOf).filter(mayAsk).map((n) => n.title || n.article?.title || "");
+	parts.push(...turns.map((t, i) => turnEl(t, { fresh: t.id === fresh, titles, last: i === turns.length - 1 && !pending, list })));
 	if (pending) parts.push(turnEl({ who: "me", ...pending }));
-	if (!chat && !pending) parts.push(el("p", "orbit-chat__hello", "Tap + to add cards, then ask about them."));
+	if (!chat && !pending) parts.push(el("p", "orbit-chat__hello", `Tap + to add cards and ask about them, or ask ${orbitName()} to find one.`));
 	if (trouble) {
 		const t = el("div", "orbit-chat__trouble");
 		t.setAttribute("role", "alert");
@@ -173,8 +162,10 @@ export function paintTalk(panel, { chat, pending, trouble, pages = 0, older = fa
 		}
 		parts.push(t);
 	}
-	const below = older ? talk.scrollHeight - talk.scrollTop : 0;
+	const at = talk.scrollTop;
+	const below = older ? talk.scrollHeight - at : 0;
 	talk.replaceChildren(...parts);
+	if (stay) return (talk.scrollTop = at);
 	// The newest message in sight: an answer from its start, as it may be long.
 	requestAnimationFrame(() => {
 		// Older ones came in above: what was being read stays where it is.
@@ -191,27 +182,33 @@ export function emptyCards(panel) {
 	panel.querySelector(".orbit-chat__card").replaceChildren();
 }
 
-/** The list: the chat still going on, then the ones that are done. */
-export function paintList(panel, all, currentId) {
+/** The list: the chat still going on, the ones that are done, and the Trash. `trash`: shows what is in it instead. */
+export function paintList(panel, all, currentId, { trash = false, unread = "" } = {}) {
 	const list = panel.querySelector(".orbit-chat__list");
-	const going = openChat(all);
 	const row = (chat) => {
 		const li = el("li", "orbit-chat__row");
-		const open = el("button", "orbit-chat__open");
-		open.type = "button";
-		open.dataset.chat = chat.id;
-		if (chat.id === currentId) open.setAttribute("aria-current", "true");
+		const open = el(trash ? "div" : "button", "orbit-chat__open");
+		if (!trash) {
+			open.type = "button";
+			open.dataset.chat = chat.id;
+			if (chat.id === currentId) open.setAttribute("aria-current", "true");
+		}
 		const cards = chatCards(chat).length;
 		const at = talkedAt(chat);
-		const when = Date.now() - Date.parse(at) < 20 * 60 * 60 * 1000 ? clockTime(at) : dayShortLabel(new Date(at));
-		open.append(el("span", "orbit-chat__title", chat.title), el("span", "orbit-chat__when", [when, cards && `${cards} card${cards === 1 ? "" : "s"}`].filter(Boolean).join(" · ")));
-		const del = el("button", "iconbtn orbit-chat__del");
-		del.type = "button";
-		del.dataset.del = chat.id;
-		del.title = "Delete chat";
-		del.setAttribute("aria-label", `Delete ${chat.title}`);
-		del.innerHTML = icon("trash", 16);
-		li.append(open, del);
+		const when = trash ? `Gone in ${daysLeft(chat)} day${daysLeft(chat) === 1 ? "" : "s"}` : Date.now() - Date.parse(at) < 20 * 60 * 60 * 1000 ? clockTime(at) : dayShortLabel(new Date(at));
+		const title = el("span", "orbit-chat__title", chat.title);
+		if (chat.id === unread) title.append(el("span", "orbit-dot-new"), el("span", "sr-only", " (new answer)"));
+		open.append(title, el("span", "orbit-chat__when", [when, cards && `${cards} card${cards === 1 ? "" : "s"}`].filter(Boolean).join(" · ")));
+		const act = (name, glyph, data) => {
+			const b = el("button", "iconbtn orbit-chat__del");
+			b.type = "button";
+			b.title = name;
+			b.setAttribute("aria-label", `${name}: ${chat.title}`);
+			b.innerHTML = icon(glyph, 16);
+			Object.assign(b.dataset, data);
+			return b;
+		};
+		li.append(open, ...(trash ? [act("Restore", "rotate-ccw", { restore: chat.id }), act("Delete forever", "trash", { forever: chat.id })] : [act("Move to Trash", "trash", { del: chat.id })]));
 		return li;
 	};
 	const group = (title, chats) => {
@@ -220,8 +217,24 @@ export function paintList(panel, all, currentId) {
 		ul.append(...chats.map(row));
 		return [el("h3", "", title), ul];
 	};
-	list.replaceChildren(...group("Chats", all.chats.filter((c) => c === going)), ...group("Done", all.chats.filter((c) => c !== going)));
-	if (!all.chats.length) list.append(el("p", "orbit-chat__hello", "No chats yet."));
+	const [kept, gone] = [keptChats(all), trashedChats(all)];
+	if (trash) {
+		const head = el("div", "orbit-chat__trash-head");
+		const back = el("button", "iconbtn");
+		back.type = "button";
+		back.dataset.do = "untrash";
+		back.setAttribute("aria-label", "Back to the chats");
+		back.innerHTML = icon("arrow-left", 20);
+		head.append(back, el("h3", "", "Trash"), ...(gone.length ? [button("Empty", { tone: "danger", data: { do: "empty" } })] : []));
+		const ul = el("ul");
+		ul.append(...gone.map(row));
+		list.replaceChildren(head, el("p", "orbit-chat__when", "Chats here go for good after 30 days."), gone.length ? ul : el("p", "orbit-chat__hello", "The Trash is empty."));
+		return;
+	}
+	const going = openChat(all);
+	list.replaceChildren(...group("Chats", kept.filter((c) => c === going)), ...group("Done", kept.filter((c) => c !== going)));
+	if (!kept.length) list.append(el("p", "orbit-chat__hello", "No chats yet."));
+	if (gone.length) list.append(button(`Trash (${gone.length})`, { tone: "text", glyph: "trash", data: { do: "trash" } }));
 }
 
 /** The cards picked for the next message, over the box. */

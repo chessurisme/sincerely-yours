@@ -1,5 +1,4 @@
 // AI chats and Reddit threads, as cards of messages.
-import { withoutFluff } from "../../models/summary.js";
 import { trimLeftovers } from "../../utils/article-text.js";
 import { chatMessages, chatTitle } from "./chat.js";
 import { firecrawl } from "./firecrawl.js";
@@ -54,7 +53,7 @@ export async function fetchChat(link, opts = {}) {
 		license: "",
 		title: chatTitle(m.ogTitle || m.title, link.provider) || (j.title || "").trim() || firstAsk.slice(0, 80) || `${link.name} chat`,
 		description: firstAsk,
-		summary: withoutFluff(j.summary),
+		summary: (j.summary || "").trim(),
 		tags: Array.isArray(j.tags) ? j.tags : [],
 		url: link.url,
 		lang: (m.language || "").split(/[-_]/)[0].toLowerCase(),

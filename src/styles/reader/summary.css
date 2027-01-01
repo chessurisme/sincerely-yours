@@ -1,4 +1,7 @@
 /* A card's summary: the sentence, its points, and the box to write over them. Loaded with the reader. */
+.reader__panel.reader__summary {
+	border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+}
 .reader__summary .reader__meta-label {
 	display: flex;
 	align-items: center;
@@ -25,8 +28,18 @@
 .reader__summary-text :is(ul, ol) {
 	padding-left: 24px;
 }
+.reader__summary-text ul {
+	list-style: disc;
+}
+.reader__summary-text ol {
+	list-style: decimal;
+}
 .reader__summary-text li + li {
 	margin-top: 6px;
+}
+.reader__summary-text strong {
+	color: var(--black);
+	font-weight: 650;
 }
 .reader__summary-text li::marker {
 	color: var(--gray);

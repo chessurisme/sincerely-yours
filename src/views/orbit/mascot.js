@@ -158,13 +158,14 @@ const eyeShape = (x, y, mood) => {
 const STILL = { wait: {}, think: { dx: 4, dy: -4, lift: 2 }, answer: { talk: 0.6 }, rest: {} };
 
 function face(mood, p, glass, high) {
-	const { dx = 0, dy = 0, shut = 0, talk = 0, lift = 0 } = p.alive || STILL[mood];
+	const { dx = 0, dy = 0, shut = 0, wink = 0, talk = 0, lift = 0 } = p.alive || STILL[mood];
 	const my = FY + 11;
 	const put = (x, y, svg) => on(x, y, p.turn, svg, glass);
 	const line = (d, w) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 	const eye = (s) => {
 		const x = FX + s * GAP;
-		return put(x, FY, `<g transform="translate(${n2(dx)} ${n2(dy)}) translate(0 ${FY}) scale(1 ${n2(1 - 0.9 * shut)}) translate(0 ${-FY})">${eyeShape(x, FY, mood)}</g>`);
+		const closed = s === 1 ? Math.max(shut, wink) : shut;
+		return put(x, FY, `<g transform="translate(${n2(dx)} ${n2(dy)}) translate(0 ${FY}) scale(1 ${n2(1 - 0.9 * closed)}) translate(0 ${-FY})">${eyeShape(x, FY, mood)}</g>`);
 	};
 	const cheek = (s) => {
 		const x = FX + s * (GAP + 12);
@@ -264,7 +265,7 @@ let uid = 0;
 
 /**
  * One Orbit, still: { o, svg }, the drawing's facts and its markup. `round` is for the
- * small round button: no shadow, and it ducks past the button's edge. mood: wait, think, answer or rest.
+ * small round button: the ball alone, with no ring and no shadow, and it ducks past the button's edge. mood: wait, think, answer or rest.
  */
 export function drawOrbit({ kind, color, extra, extraColor, mood = "wait", round = false }) {
 	const o = { kind, extra, mood, round, shades: shades(color), worn: wornShades(extraColor), id: `orbit${++uid}` };
@@ -275,9 +276,9 @@ export function drawOrbit({ kind, color, extra, extraColor, mood = "wait", round
 			: mood === "rest"
 			? `<g class="orbit__air" fill="none" stroke="#7f8fe8" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">${sleepZs(1.1)}</g>`
 			: "";
-	const hole = round ? "M6 104a94 94 0 0 1 188 0 94 94 0 0 1-188 0z" : `M-150-150H350V${HOLE}H192A92 9 0 0 1 8 ${HOLE}H-150z`;
+	const hole = round ? "M34 102a66 66 0 0 1 132 0 66 66 0 0 1-132 0z" : `M-150-150H350V${HOLE}H192A92 9 0 0 1 8 ${HOLE}H-150z`;
 	const svg =
-		`<svg class="orbit" viewBox="${round ? "8 12 184 184" : "0 0 200 200"}" overflow="visible" aria-hidden="true" focusable="false"><defs><radialGradient id="${o.id}" gradientUnits="userSpaceOnUse" cx="76" cy="66" r="120"><stop offset="0" stop-color="${c.hi}"/><stop offset=".62" stop-color="${c.base}"/><stop offset="1" stop-color="${c.lo}"/></radialGradient><clipPath id="${o.id}h"><path d="${hole}"/></clipPath></defs>` +
-		`${round ? "" : `<ellipse class="orbit__shade" cx="100" cy="${HOLE}" rx="50" ry="7" fill="#0b2a2b" opacity=".16"/>`}<g class="orbit__well"><g class="orbit__lift"><g class="orbit__behind">${drawBehind(o, REST)}</g>${KINDS[kind].body(c, o.id)}<g class="orbit__face">${drawFace(o, REST)}</g><g class="orbit__front">${drawFront(o, REST)}</g>${air}</g></g></svg>`;
+		`<svg class="orbit" viewBox="${round ? "34 36 132 132" : "0 0 200 200"}" overflow="visible" aria-hidden="true" focusable="false"><defs><radialGradient id="${o.id}" gradientUnits="userSpaceOnUse" cx="76" cy="66" r="120"><stop offset="0" stop-color="${c.hi}"/><stop offset=".62" stop-color="${c.base}"/><stop offset="1" stop-color="${c.lo}"/></radialGradient><clipPath id="${o.id}h"><path d="${hole}"/></clipPath></defs>` +
+		`${round ? "" : `<ellipse class="orbit__shade" cx="100" cy="${HOLE}" rx="50" ry="7" fill="#0b2a2b" opacity=".16"/>`}<g class="orbit__well"><g class="orbit__lift"><g class="orbit__behind">${round ? "" : drawBehind(o, REST)}</g>${KINDS[kind].body(c, o.id)}<g class="orbit__face">${drawFace(o, REST)}</g><g class="orbit__front">${round ? "" : drawFront(o, REST)}</g>${air}</g></g></svg>`;
 	return { o, svg };
 }

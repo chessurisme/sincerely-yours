@@ -1,31 +1,38 @@
 // A card's summary: one short sentence, then (when there is more worth keeping)
 // a small heading and a list, kept as light Markdown in one string:
 //
-//   Pour-over tastes best with fresh grounds and a slow pour.
+//   This recipe makes pour-over coffee with fresh grounds and a slow pour.
 //
 //   ### Brew Steps
 //   1. Heat water to 94 °C
 //
 // The server builds it from the AI's answer (api/summarize.js); the person may
 // write over any of it. No DOM here: the server uses this file too.
+import { TYPE_LABEL } from "./card-types.js";
 
 export const MAX_SUMMARY = 4000; // characters kept on a card
 const MAX_POINTS = 12;
 const MAX_POINT = 240;
 
-// "This article explains how to…", "The song is about…": words about the card, not what it says.
-const KINDS = "card|page|web ?page|website|site|note|journal entry|entry|article|essay|blog post|post|thread|book|novel|memoir|film|movie|song|track|album|playlist|recipe|quote|quotation|video|reel|podcast|episode|picture|image|photo|photograph|screenshot|illustration|paper|study|document|canvas|board|diagram|chart|checklist|list|conversation|discussion|guide|tutorial|piece|story|text";
-const VERBS = "explains|describes|discusses|covers|explores|details|outlines|presents|highlights|lists|examines|argues|says|states|reflects on|talks about|speaks about|writes about|deals with|focuses on|is about|is all about";
-const FLUFF_RE = new RegExp(`^(?:(?:this|the)\\s+(?:${KINDS})|this\\s+[\\p{L}-]+\\s+(?:${KINDS}))\\s+(?:(?:${VERBS})\\s+(?:that\\s+)?|is\\s+(?=an?\\s))`, "iu");
+// A card type said in a sentence ("This article shows…"); any other is its name in small letters.
+const SAID = { "ai-chat": "AI chat", ted: "TED talk", reddit: "Reddit post", hn: "Hacker News post", stack: "question", tv: "TV show", music: "song", link: "link" };
 
-/** A sentence without an opening like "This article explains how to…". */
-export function withoutFluff(text) {
-	const words = String(text || "").trim();
-	const rest = words.replace(FLUFF_RE, "");
-	// Too little left to say anything: better the sentence as it came.
-	if (rest === words || rest.length < 8) return words;
-	return rest[0].toUpperCase() + rest.slice(1);
+/** The word for a card in "This ___": "article", "recipe", "image". */
+export function kindWord(type) {
+	const t = typeof type === "string" ? type : "";
+	if (SAID[t]) return SAID[t];
+	const label = TYPE_LABEL[t];
+	if (!label) return "card";
+	// A site's name keeps its capital: "X post", "LinkedIn post".
+	return / (?:Post|Note)$/.test(label) ? label.replace(/ \w+$/, (w) => w.toLowerCase()) : label.toLowerCase();
 }
+
+const KINDS = "card|page|web ?page|website|site|note|entry|article|essay|blog post|post|thread|book|novel|film|movie|song|track|album|playlist|recipe|quote|video|podcast|episode|picture|image|photo|photograph|paper|study|document|canvas|board|diagram|checklist|list|conversation|guide|tutorial|piece|story|text";
+const VERBS = "explains|describes|discusses|covers|explores|details|outlines|presents|highlights|lists|examines|argues|says|states|shows|tells|gives|talks about|focuses on|is";
+const OPENING = new RegExp(`^(?:the|an?)\\s+(?:${KINDS})(?=\\s+(?:${VERBS})\\b)`, "i");
+
+/** The sentence opening with "This ___", where it opened with "The article explains…"; any other opening stays as it came. */
+export const openWithKind = (text, type) => String(text || "").trim().replace(OPENING, `This ${kindWord(type)}`);
 
 // One line of the AI's words: its own list marks and heading marks off, and a tag
 // written as text (<div>) kept as text.
@@ -39,9 +46,9 @@ const line = (v, max) =>
 		.trim()
 		.replace(/<(?=[a-z/!])/gi, "\\<");
 
-/** The AI's sentence and points ({ heading, style, items }) as one summary. */
-export function buildSummary(sentence, points) {
-	const first = line(withoutFluff(sentence), 600);
+/** The AI's sentence and points ({ heading, style, items }) as one summary, for a card of `type`. */
+export function buildSummary(sentence, points, type) {
+	const first = line(openWithKind(sentence, type), 600);
 	if (!first) return "";
 	const p = points && typeof points === "object" ? points : {};
 	const items = [...new Set((Array.isArray(p.items) ? p.items : []).map((t) => line(t, MAX_POINT)).filter(Boolean))].slice(0, MAX_POINTS);

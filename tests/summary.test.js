@@ -4,15 +4,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import summarize from "../api/summarize.js";
 import { normalizeNotes } from "../src/models/note-schema.js";
-import { buildSummary, listLines, MAX_SUMMARY, nextItem, summaryWords, withoutFluff } from "../src/models/summary.js";
+import { buildSummary, kindWord, listLines, MAX_SUMMARY, nextItem, openWithKind, summaryWords } from "../src/models/summary.js";
 import { setCheckboxInMarkdown } from "../src/utils/markdown.js";
 
-test("an opening about the card is taken off, and nothing else is", () => {
-	assert.equal(withoutFluff("This article explains how to brew coffee."), "How to brew coffee.");
-	assert.equal(withoutFluff("The song is about letting go of a friend."), "Letting go of a friend.");
-	assert.equal(withoutFluff("This book is a memoir of two sisters."), "A memoir of two sisters.");
-	assert.equal(withoutFluff("This handwritten note says that rain is coming."), "Rain is coming.");
-	for (const same of ["This too shall pass.", "The book club meets on Friday.", "The recipe needs coconut milk.", "Este artículo explica cómo.", ""]) assert.equal(withoutFluff(same), same);
+test("a summary opens with This and the kind of card", () => {
+	assert.equal(openWithKind("The article explains how to brew coffee.", "article"), "This article explains how to brew coffee.");
+	assert.equal(openWithKind("A song about rain.", "music"), "A song about rain.");
+	assert.equal(openWithKind("The picture shows a toucan.", "image"), "This image shows a toucan.");
+	for (const same of ["This recipe makes soup.", "The book club meets on Friday.", "Este artículo explica cómo.", ""]) assert.equal(openWithKind(same, "article"), same);
+	assert.deepEqual(["recipe", "x-post", "movies", "pdf", "checklist", "nope", undefined].map(kindWord), ["recipe", "X post", "movie", "document", "checklist", "card", "card"]);
 });
 
 test("the sentence and its points become light Markdown", () => {
@@ -33,8 +33,9 @@ test("the server answers with both in one summary", async () => {
 		return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(answer) }] } }] }), { status: 200 });
 	};
 	const r = { setHeader() {}, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
-	await summarize({ method: "POST", headers: { origin: "http://localhost:8080", "x-forwarded-for": "10.9.0.1" }, body: { type: "note", text: "Launch" } }, r);
-	assert.equal(r.body.summary, "Launching on Friday.\n\n### Checklist Items\n- [ ] Rate limits\n- [ ] Source maps off");
+	await summarize({ method: "POST", headers: { origin: "http://localhost:8080", "x-forwarded-for": "10.9.0.1" }, body: { type: "note", kind: "checklist", text: "Launch" } }, r);
+	assert.equal(r.body.summary, "This note is about launching on Friday.\n\n### Checklist Items\n- [ ] Rate limits\n- [ ] Source maps off");
+	assert.match(asked.systemInstruction.parts[0].text, /opens with the words 'This checklist'/);
 	assert.equal(asked.generationConfig.responseSchema.properties.points.type, "OBJECT");
 });
 

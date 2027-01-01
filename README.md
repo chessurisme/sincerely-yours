@@ -170,7 +170,7 @@ icons and name live there.
   sections, which are Indexes inside it. **Add** puts cards in, starts a
   section, or puts an Index you already have inside. An Index with songs or
   recordings has **Play music** in its "…", which stays within it. Old boxes became Indexes.
-- **Canvas:** the third tab (grip icon), a dotted board to draw, diagram and
+- **Canvas:** a tab (grip icon), or from the Notepad's Canvas button once Orbit's chat has that tab: a dotted board to draw, diagram and
   lay out cards on (`controllers/canvas/`, `views/canvas/`, `models/canvas.js`).
   Home's bar steps aside for the canvas's own: its name, pages (1 2 3 +) and
   menu. Key buttons down the left: Selection `V`, Rectangle `R`, Ellipse `O`,

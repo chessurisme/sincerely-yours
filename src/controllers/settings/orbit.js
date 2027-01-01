@@ -4,6 +4,7 @@ import { report } from "../../models/problems.js";
 import "../../styles/pages/orbit.css";
 import { db } from "../../models/db.js";
 import { cleanOrbit } from "../../models/orbit.js";
+import { askPermission, permissionState } from "../../services/reminders.js";
 import { haptic } from "../../utils/haptics.js";
 import { toast } from "../../views/components/sheet.js";
 import { buildOrbitPage, paintOrbitPage } from "../../views/settings/orbit.js";
@@ -27,13 +28,28 @@ async function pick(key, id) {
 	}
 }
 
+/** A notification when an answer comes while the app is away. The browser asks the person first. */
+async function pickTell() {
+	if (orbit.tell) return pick("tell", false);
+	if (permissionState() === "unsupported") return toast("This browser can't show notifications");
+	if (await askPermission()) return pick("tell", true);
+	toast("Notifications are blocked in your browser's settings");
+}
+
 function build() {
 	buildOrbitPage(root);
 	root.addEventListener("click", (e) => {
 		if (e.target.closest("[data-orbit-on]")) return pick("on", !orbit.on);
+		const s = e.target.closest("[data-orbit-switch]");
+		if (s) return s.dataset.orbitSwitch === "tell" ? pickTell() : pick(s.dataset.orbitSwitch, !orbit[s.dataset.orbitSwitch]);
 		const b = e.target.closest("[data-orbit]");
 		if (b) pick(b.dataset.orbit, b.dataset.id);
 	});
+	root.querySelector("#orbit-name").addEventListener("change", (e) => {
+		pick("name", e.target.value);
+		e.target.value = orbit.name === "Orbit" ? "" : orbit.name;
+	});
+	root.querySelector("#orbit-name").addEventListener("keydown", (e) => e.key === "Enter" && e.target.blur());
 	// Arrows move along a group and pick, as in any group of choices.
 	root.addEventListener("keydown", (e) => {
 		const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];

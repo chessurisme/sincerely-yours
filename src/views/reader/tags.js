@@ -14,6 +14,20 @@ import { readerSummary, readerTags } from "./elements.js";
 // Nothing in a summary may load from outside: its words can come from a web page.
 const LOADS = "img, picture, video, audio, source, iframe, svg image";
 
+/** "Price: ₱250": the label in bold, so a list can be read at a glance. */
+function boldLabel(li) {
+	const words = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);
+	let first = words.nextNode();
+	while (first && !first.data.trim()) first = words.nextNode();
+	const label = /^\s*[^:\n]{1,40}:(?=\s)/.exec(first?.data || "");
+	// Bold already, or a link: left as it is.
+	if (!label || first.parentElement.closest("strong, b, a, code")) return;
+	const rest = first.splitText(label[0].length);
+	const strong = document.createElement("strong");
+	rest.before(strong);
+	strong.append(first);
+}
+
 /** A summary drawn, its boxes ready to tick (controllers/reader/summary-edit.js). Built in a template, where nothing loads. */
 function summaryParts(text) {
 	const t = document.createElement("template");
@@ -25,6 +39,7 @@ function summaryParts(text) {
 		box.dataset.summaryBox = String(i);
 		labelCheckbox(box);
 	});
+	t.content.querySelectorAll("li").forEach(boldLabel);
 	return t.content;
 }
 
@@ -32,7 +47,6 @@ export function fillSummary(n) {
 	const text = (n.article ? n.article.summary : n.summary) || "";
 	readerSummary.hidden = !text;
 	$("#reader-summary-text").replaceChildren(text ? summaryParts(text) : "");
-	$("#reader-summary-again").hidden = !!n.aiLocked;
 	$("#reader-summary-edit").hidden = false;
 	// A card opened afresh shows its summary, never a half-written edit.
 	$("#reader-summary-text").hidden = false;

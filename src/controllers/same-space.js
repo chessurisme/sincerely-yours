@@ -213,10 +213,11 @@ export function initSameSpace() {
 		reopen(query);
 		if (graph?.constellationOpen()) seeConnections();
 	});
-	// The rainbow button under a card's calls to action.
-	$("#reader-space").addEventListener("click", (e) => {
-		if (e.target.closest("[data-space-open]")) openSameSpace(currentReaderNote(), { fromReader: true });
-	});
+	// The rainbow button with a card's quick actions, in either of its places.
+	for (const box of ["#reader-space", "#reader-space-small"])
+		$(box).addEventListener("click", (e) => {
+			if (e.target.closest("[data-space-open]")) openSameSpace(currentReaderNote(), { fromReader: true });
+		});
 	// The floating control, the map's lenses, and the lost star's ×.
 	document.addEventListener("click", (e) => {
 		const q = state.query;

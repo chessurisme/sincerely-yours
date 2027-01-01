@@ -132,9 +132,6 @@
 	background: var(--teal-fill);
 	color: #fff; /* on the teal fill in both themes, as on a switch */
 }
-.orbit-chat__answer > * + * {
-	margin-top: var(--sp-xs);
-}
 .orbit-chat__answer :is(ul, ol) {
 	padding-left: 1.3em;
 }
@@ -421,4 +418,74 @@
 }
 .orbit-chat__older {
 	align-self: center;
+}
+
+/* ---- On its own page (#/chat) -------------------------------------------- */
+.orbit-page {
+	padding: 0;
+	overflow: hidden;
+}
+.orbit-chat--page {
+	position: relative;
+	inset: auto;
+	z-index: auto;
+	flex: 1;
+	width: 100%;
+	height: auto;
+	min-height: 0;
+	padding: var(--safe-t) 0 0;
+	border-radius: 0;
+	background: none;
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+	box-shadow: none;
+	animation: none;
+}
+.orbit-chat--page [data-do="close"] {
+	display: none;
+}
+/* Wide as a page is, the words keep a width that reads well. */
+.orbit-chat--page :is(.orbit-chat__top, .orbit-chat__view, .orbit-chat__box) {
+	padding-inline: max(var(--sp-sm), (100% - 760px) / 2);
+}
+.orbit-chat--page :is(.orbit-chat__pick, .orbit-chat__see) {
+	padding-inline: max(0px, (100% - 1000px) / 2);
+}
+
+/* ---- New ----------------------------------------------------------------- */
+.orbit-dot-new {
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	margin-left: 8px;
+	border-radius: 50%;
+	background: var(--red);
+	vertical-align: middle;
+}
+.orbit-chat__trash-head {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-xs);
+}
+.orbit-chat__list .orbit-chat__trash-head h3 {
+	flex: 1;
+	margin: 0;
+	font-size: var(--fs-heading);
+	color: var(--black);
+}
+.orbit-chat__replies {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: var(--sp-sm);
+	white-space: normal;
+}
+/* A phone's menu, as on the other tabs; a computer has the panel in sight. */
+.orbit-chat .orbit-chat__side {
+	display: none;
+}
+@media (max-width: 699.98px), (max-width: 1023.98px) and (hover: none), (max-width: 1023.98px) and (pointer: coarse) {
+	.orbit-chat--page .orbit-chat__side {
+		display: grid;
+	}
 }

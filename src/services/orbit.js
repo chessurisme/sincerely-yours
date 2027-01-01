@@ -1,8 +1,10 @@
 // Asks Orbit: sends a question with the cards picked for the chat, its notes and
 // its last messages, and keeps when the day's messages run out. The server's part:
 // api/_chat.js. Loaded with the chat.
+import { orbitName } from "../models/orbit-on.js";
+import { offersFrom } from "../models/orbit-offers.js";
 import { logAiCall } from "../models/ai-history.js";
-import { db } from "../models/db.js";
+import { db, uid } from "../models/db.js";
 import { chatCards, MAX_CARDS, sentTurns } from "../models/orbit-chats.js";
 import { cardForOrbit, mayAsk, picturesForOrbit } from "../models/orbit-words.js";
 import { report } from "../models/problems.js";
@@ -32,7 +34,7 @@ const newDay = () => new Date().setUTCHours(24, 0, 0, 0);
 
 /**
  * Asks. `chat` is the chat so far (null for a new one), `cards` the IDs picked for this
- * message. Resolves { status: "ok", answer, notes } or { status: "needs_sign_in" |
+ * message. Resolves { status: "ok", answer, offers, replies, notes } or { status: "needs_sign_in" |
  * "needs_age" | "offline" | "busy" | "resting" (with `until`) | "not_here" | "nokey" | "failed" }.
  */
 export async function askOrbit({ question, cards, chat }) {
@@ -54,6 +56,7 @@ export async function askOrbit({ question, cards, chat }) {
 	const body = {
 		type: "chat",
 		question,
+		name: orbitName(),
 		today: new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" }),
 		cards: notes.map(cardForOrbit),
 		pictures,
@@ -85,7 +88,7 @@ export async function askOrbit({ question, cards, chat }) {
 	const data = await res.json().catch(() => ({}));
 	if (res.ok && typeof data.answer === "string" && data.answer) {
 		log("ok", res, data);
-		return { status: "ok", answer: data.answer, notes: data.notes };
+		return { status: "ok", answer: data.answer, offers: offersFrom(data.actions, notes.map((n) => n.id), uid), replies: data.replies, notes: data.notes };
 	}
 	if (res.status === 401) return { status: "needs_sign_in" };
 	if (res.status === 451) return { status: "not_here" };

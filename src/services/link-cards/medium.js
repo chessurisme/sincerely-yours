@@ -1,6 +1,7 @@
 // Medium stories, read from Medium's RSS feeds or a mirror.
 import { trimLeftovers } from "../../utils/article-text.js";
 import { imageAsDataURL } from "./image-data.js";
+import { mediumPicture } from "../../models/medium-mend.js";
 import { ArticleError, fetchPage } from "./page.js";
 import { articleHTMLToMarkdown, decodeEntities, metaContent } from "./article-html.js";
 
@@ -8,12 +9,6 @@ import { articleHTMLToMarkdown, decodeEntities, metaContent } from "./article-ht
 // stories as plain pages. Only the reading goes through it: the card links
 // to Medium, credits Medium, and its pictures load from Medium's own server.
 const FREEDIUM = "https://freedium-mirror.cfd/";
-
-/** Freedium's copy of a Medium picture ("/img/700/<id>") on Medium's own image server. */
-function mediumImage(src) {
-	const m = /\/img\/\d+\/(.+)$/.exec(src || "");
-	return m ? `https://miro.medium.com/v2/resize:fit:1400/${m[1]}` : src || "";
-}
 
 /** A Medium story read through Freedium, shaped like fetchWeb()'s result. Throws ArticleError. */
 export async function fetchFreedium({ url }) {
@@ -28,8 +23,9 @@ export async function fetchFreedium({ url }) {
 	const plain = (t) => t.replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/…$/, "").trim().slice(0, 60);
 	if (opening && /^H[1-6]$/.test(opening.tagName) && subtitle && plain(opening.textContent).startsWith(plain(subtitle).slice(0, 40))) opening.remove();
 	prose.querySelectorAll("img").forEach((img) => {
-		img.setAttribute("src", mediumImage(img.getAttribute("src")));
-		const caption = (img.getAttribute("data-caption") || "").trim();
+		img.setAttribute("src", mediumPicture(img.getAttribute("src")));
+		// A caption with a link comes as HTML: only its words are kept.
+		const caption = (new DOMParser().parseFromString(img.getAttribute("data-caption") || "", "text/html").body.textContent || "").trim();
 		if (caption) img.setAttribute("title", caption);
 		// Freedium writes "None" where Medium had no description.
 		if (img.getAttribute("alt") === "None") img.setAttribute("alt", "");
@@ -40,7 +36,7 @@ export async function fetchFreedium({ url }) {
 	const author = header && [...header.querySelectorAll("p")].map((p) => p.textContent.trim()).find((t) => /^By /.test(t));
 	const published = (/publishedAt:"([^"]+)"/.exec(data.html) || [])[1] || "";
 	const coverImg = doc.querySelector('img[alt="Post cover image"]');
-	const coverSrc = coverImg ? mediumImage(coverImg.getAttribute("src")) : "";
+	const coverSrc = coverImg ? mediumPicture(coverImg.getAttribute("src")) : "";
 	const cover = /^https:\/\//.test(coverSrc) ? coverSrc : "";
 	const title = ((header && header.querySelector("h1")) || doc.querySelector("h1") || {}).textContent || "";
 	return {

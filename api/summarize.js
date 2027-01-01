@@ -4,7 +4,7 @@
 // back: docs/wiki/server-functions.md.
 
 import { cleanEmotions, MAX_EMOTIONS, MOODS } from "../src/config/emotions.js";
-import { buildSummary } from "../src/models/summary.js";
+import { buildSummary, kindWord } from "../src/models/summary.js";
 import { PRIVATE_TAGS_NOTE, withoutPrivateTags } from "../src/models/private-cards.js";
 import { aiHasRoom, aiName, aiReady, askJson } from "./_ai.js";
 import { chat } from "./_chat.js";
@@ -39,8 +39,8 @@ const EMOTION_LIST = Object.values(MOODS)
 	.join(" ");
 
 // The summary's shape: one sentence, then points (src/models/summary.js puts them together).
-const SUMMARY_RULES = [
-	"The summary is exactly one short sentence, at most 25 words, that goes straight to the point: state the thing itself, never that something talks about it. Never open with or mention 'this note', 'this article', 'this book', 'this song', 'this recipe', 'this quote', 'this page', 'this picture' or the like, nor 'A note about', 'An article on'. For example, never 'This article explains how to brew pour-over coffee.' but 'Pour-over coffee tastes best with fresh grounds, 94 °C water and a slow three-minute pour.'",
+const summaryRules = (word) => [
+	`The summary is exactly one short sentence, at most 25 words, that always opens with the words 'This ${word}' (the same in the summary's language when it isn't English), then a plain verb and the real content at once: what it says, not only its topic. For example, never 'This article explains pour-over coffee.' but 'This article shows that pour-over coffee tastes best with fresh grounds, 94 °C water and a slow three-minute pour.'`,
 	"The points hold the important details worth remembering that the summary leaves out, so the person need not open the card to find them. Each item is one short phrase of at most 15 words, without a full stop; give a fact as 'Label: value' (for example 'Day: Saturday afternoon'). Use 2 to 8 items, up to 12 when the source is itself a list. Never repeat the summary or pad: when there is nothing more worth keeping, leave the items empty.",
 	"The points' heading is 1 to 4 words in title case made for this very card, naming what the items are (like 'Checklist Items', 'Color Hex Codes', 'Event Details', 'Main Message', 'Discussion Highlights'), never just 'Summary', 'Points' or 'Key Takeaways'.",
 	"The points' style is 'checkboxes' for things to do, buy, pack or check off; 'numbers' for steps in order or a ranking; 'bullets' for everything else.",
@@ -48,7 +48,7 @@ const SUMMARY_RULES = [
 ];
 
 /** What to ask for each kind of card. */
-function question(type) {
+function question(type, word) {
 	const what =
 		type === "product"
 			? "a product for sale. The summary says what it is and who it's for; the points keep the key facts and features (price, size, material, what's included). Leave out shipping, store policies, sales talk and emoji."
@@ -72,8 +72,10 @@ function question(type) {
 		"Write the title, summary, points and plot in English, translating if the source is in another language. Only when the card's own text is clearly written in another language, write them in that language instead.",
 		type === "product"
 			? "The title names the product plainly, the way a friend would: brand (if known), what it is, and its key variant, in at most 70 characters. Sellers stuff titles with keywords, sales talk, emoji, capitals, promo words (COD, free shipping, sale, hot, original, 2024, best seller), sizes lists and shop names: leave all of that out. Use title case."
+			: type === "image" || type === "carousel"
+			? "The title is made from what the pictures show and say: a plain name for the thing itself, 2 to 8 words, title case, at most 70 characters (for example 'Watermelon Slice Poster' or 'Five Rules for Better Briefs'). A set of pictures with words in them is named by its message, usually on the first one. The title it came with is only a hint: sites like Pinterest give pictures search words, another language, a person's name or 'Check out this Pin', so keep it only when it truly names what is shown."
 			: "The title is the card's title, cleaned up: at most 90 characters, without the site's name, separators like ' | Site' or ' - Site', clickbait, emoji or all-capitals. Keep the original wording when it's already clear.",
-		...SUMMARY_RULES,
+		...summaryRules(word),
 		STORIES.includes(type) ? "The plot is one paragraph of 3 to 6 sentences." : "Leave the plot empty.",
 		READS.includes(type)
 			? "The hook is one line set under the title, to make the person who saved this want to open it: say what is at stake or what they will come away with, in at most 140 characters, one or two short sentences. Write it the way a good magazine writes the line under a headline, for example: 'In the attention economy, your camera roll is currency. Here's how to elevate the medium.' Never begin with or use 'This article', 'This page', 'This post', 'The author', 'In this piece', 'Learn how', 'Discover' or anything like them, and don't repeat the title. No emoji, no exclamation marks, no clickbait. Write it in the same language as the title and summary you wrote."
@@ -200,6 +202,8 @@ export default async function handler(req, res) {
 
 	const b = readBody(req);
 	const type = str(b.type, 30);
+	// What the card calls itself ("This recipe…"): a checklist is sent to be read as a note, a series as a film.
+	const word = kindWord(str(b.kind, 30) || type);
 	if (type === "chat") return chat(req, res, b);
 	if (type === "quote") return quoteAuthor(req, res, str(b.text, 1500).trim());
 	const title = str(b.title, 500).trim();
@@ -217,12 +221,12 @@ export default async function handler(req, res) {
 	const card = [`Type: ${type || "link"}`, title && `Title: ${title}`, details && `Details: ${details}`, text && `Text:\n${text}`, lyrics && `Lyrics:\n${lyrics}`, pieces.length && piecesText(pieces)].filter(Boolean).join("\n");
 	// Room for the whole answer: one that is cut off can't be read at all. More for
 	// the words written in the pictures (a page of handwriting is long).
-	const got = await askJson({ system: pieces.length ? `${question(type)} ${CAPTION_RULES}` : question(type), text: card, pictures, schema: pieces.length ? { ...SCHEMA, properties: { ...SCHEMA.properties, captions: CAPTIONS_SCHEMA }, required: [...SCHEMA.required, "captions"] } : SCHEMA, temperature: 0.3, maxTokens: pictures.length ? 8192 : 4096 });
+	const got = await askJson({ system: pieces.length ? `${question(type, word)} ${CAPTION_RULES}` : question(type, word), text: card, pictures, schema: pieces.length ? { ...SCHEMA, properties: { ...SCHEMA.properties, captions: CAPTIONS_SCHEMA }, required: [...SCHEMA.required, "captions"] } : SCHEMA, temperature: 0.3, maxTokens: pictures.length ? 8192 : 4096 });
 	// Over the AI's limit (per minute or per day): rest, keep the description.
 	if (!got.ok && got.status === 429) return res.status(429).json({ error: "slow_down", retryAfter: got.retryAfter || 3600 });
 	if (!got.ok) return res.status(got.status === 503 ? 503 : 502).json({ error: got.unreachable ? "unreachable" : "upstream" });
 	const j = got.json || {};
-	const summary = buildSummary(j.summary, j.points);
+	const summary = buildSummary(j.summary, j.points, str(b.kind, 30) || type);
 	if (!summary) return res.status(502).json({ error: "bad_answer" });
 	// Never a private tag, even if the AI wrote one anyway: it would hide the card.
 	const tags = withoutPrivateTags(
@@ -244,7 +248,7 @@ export default async function handler(req, res) {
 	const metadata = (Array.isArray(j.metadata) ? j.metadata : []).filter((t) => typeof t === "string" && t.trim()).map((t) => t.replace(/\s+/g, " ").trim().slice(0, 120)).slice(0, 6);
 	// The words in the pictures, only when there were pictures to read.
 	const words = pictures.length ? str(j.words, 8000).replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim() : "";
-		// The line under an article's title: one line, and never the "This article…" kind (the prompt says so; this makes sure).
+	// The line under an article's title: one line, and never the "This article…" kind (the prompt says so; this makes sure).
 	let hook = READS.includes(type) ? str(j.hook, 240).replace(/\s+/g, " ").trim() : "";
 	if (/^(this|the) (article|page|post|piece|essay|story|recipe|author|writer)\b/i.test(hook) || /^in this (article|page|post|piece|essay)\b/i.test(hook)) hook = "";
 	return res.status(200).json({

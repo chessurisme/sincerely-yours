@@ -10,6 +10,7 @@ import { saveNoteChange } from "../models/note-commands.js";
 import { normalizeArticle } from "../models/note-schema.js";
 import { session } from "../models/reader-session.js";
 import { state } from "../models/state.js";
+import { titleAfterAi } from "../models/stock-titles.js";
 import { normalizeTags } from "../models/tags.js";
 import { fillMissing, missingParts } from "../services/fill-card.js";
 import { keepFeelings } from "../services/feelings.js";
@@ -54,6 +55,7 @@ export async function fillCard(id, { again = false, only } = {}) {
 			// Asked to regenerate, the new summary takes the place of one written by hand.
 			if (again && patch.article.summary) delete merged.summaryByHand;
 			updated.article = normalizeArticle(merged, cur.createdAt) || cur.article;
+			updated.title = titleAfterAi(cur, patch.article.title);
 		}
 		// A note's own summary; one the person wrote stays unless they asked again.
 		if (patch.summary && !cur.article && (again || !cur.summaryByHand)) {

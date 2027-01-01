@@ -627,7 +627,11 @@
 					<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
 					<path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
 				</symbol>
-				<symbol id="i-orbit" viewBox="0 0 24 24">
+				<!-- Orbit, the helper (Lucide "circle"). -->
+			<symbol id="i-circle" viewBox="0 0 24 24">
+				<circle cx="12" cy="12" r="10" />
+			</symbol>
+			<symbol id="i-orbit" viewBox="0 0 24 24">
 				<path d="M20.341 6.484A10 10 0 0 1 10.266 21.85" />
 				<path d="M3.659 17.516A10 10 0 0 1 13.74 2.152" />
 				<circle cx="12" cy="12" r="3" />
@@ -666,6 +670,10 @@
 				</button>
 				<button class="side__item" type="button" data-nav="canvas" data-side-path="canvas">
 					<svg class="icon icon--16"><use href="#i-grip" /></svg><span>Canvas</span>
+				</button>
+				<!-- Orbit's chat takes Canvas's place once Orbit is on (views/side.js: markOrbit); a Canvas is then made from the Notepad. -->
+				<button class="side__item" type="button" data-nav="chat" data-side-path="chat" data-orbit-tab>
+					<svg class="icon icon--16"><use href="#i-circle" /></svg><span data-orbit-name>Orbit</span>
 				</button>
 			</nav>
 			<!-- The pinned Indexes and cards (views/pins.js), then every card by date (views/side-cards.js); one scroll for both. -->
@@ -894,6 +902,9 @@
 				<button class="tabbar__tab" type="button" data-nav="canvas" data-tab-place="canvas" aria-label="Canvas">
 					<svg class="icon icon--24" aria-hidden="true"><use href="#i-grip" /></svg>
 				</button>
+				<button class="tabbar__tab" type="button" data-nav="chat" data-tab-place="chat" data-orbit-tab aria-label="Orbit">
+					<svg class="icon icon--24" aria-hidden="true"><use href="#i-circle" /></svg>
+				</button>
 			</nav>
 
 			<!-- Picking many cards: how many, and what to do with them (controllers/select-cards.js). -->
@@ -942,10 +953,13 @@
 					<div class="editor__body" id="editor-body"></div>
 					<div class="atts atts--row editor__atts" id="editor-atts" hidden></div>
 					<input class="sr-only" id="editor-file" type="file" multiple tabindex="-1" aria-hidden="true" />
-					<!-- At the end of the toolbar row: Attach files, and the AI choice (controllers/composer/ai-mode.js). -->
+					<!-- At the end of the toolbar row: Attach files, Canvas (controllers/composer/canvas-button.js) and the AI choice (controllers/composer/ai-mode.js). -->
 					<span class="editor__tools" id="editor-tools">
 						<button class="iconbtn" id="editor-attach" type="button" aria-label="Attach files" title="Attach files">
 							<svg class="icon icon--16" aria-hidden="true"><use href="#i-paperclip" /></svg>
+						</button>
+						<button class="iconbtn" id="editor-canvas" type="button" aria-label="Canvas" title="Canvas" aria-haspopup="menu" aria-expanded="false">
+							<svg class="icon icon--16" aria-hidden="true"><use href="#i-grip" /></svg>
 						</button>
 						<button class="iconbtn editor__ai" id="editor-ai" type="button" aria-label="AI: Manual" title="AI: Manual" aria-haspopup="menu" aria-expanded="false">
 							<svg class="icon icon--16" aria-hidden="true"><use href="#i-bot" /></svg>
@@ -1029,7 +1043,7 @@
 						</li>
 						<li>
 							<button class="row" type="button" data-nav="orbit">
-								<svg class="icon icon--16"><use href="#i-orbit" /></svg><span class="row__label">Orbit</span
+								<svg class="icon icon--16"><use href="#i-circle" /></svg><span class="row__label">Orbit</span
 								><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
 							</button>
 						</li>
@@ -1435,6 +1449,9 @@
 					</li>
 				</ul>
 			</section>
+
+			<!-- Orbit's chat as a main tab (controllers/orbit/chat.js puts the chat in it). -->
+			<section class="page orbit-page" tabindex="-1" data-page="chat" aria-hidden="true"></section>
 
 			<!-- Settings > Orbit: how the helper looks (controllers/settings/orbit.js fills it). -->
 			<section class="page" tabindex="-1" data-page="orbit" aria-hidden="true">
@@ -2340,9 +2357,6 @@
 						<section class="reader__panel reader__summary" id="reader-summary" aria-labelledby="reader-summary-label" hidden>
 							<h2 class="reader__meta-label" id="reader-summary-label">
 								<svg class="icon icon--12" aria-hidden="true"><use href="#i-sparkles" /></svg>Summary
-								<button class="reader__summary-edit" id="reader-summary-again" type="button" aria-label="Write the summary again with AI" title="Write the summary again with AI">
-									<svg class="icon icon--12" aria-hidden="true"><use href="#i-refresh" /></svg>
-								</button>
 								<button class="reader__summary-edit" id="reader-summary-edit" type="button" aria-label="Edit the summary" title="Edit the summary">
 									<svg class="icon icon--12" aria-hidden="true"><use href="#i-pencil" /></svg>
 								</button>
@@ -2398,6 +2412,8 @@
 					<button class="iconbtn reader__tool" id="reader-show-details" type="button" aria-label="Show details" title="Show details">
 						<svg class="icon icon--16" aria-hidden="true"><use href="#i-info" /></svg>
 					</button>
+					<!-- Same Space, small, once Ask Orbit has its place (views/reader/extras.js). -->
+					<div class="reader__space-small" id="reader-space-small" hidden></div>
 					<!-- Send to AI (views/reader/ai-quick.js): bot-plus to send, bot-check once sent, bot-off when locked. -->
 					<button class="iconbtn reader__tool reader__ai-btn" id="reader-ai-btn" type="button" aria-label="Send to AI" title="Send to AI" hidden>
 						<svg class="icon icon--16" aria-hidden="true"><use href="#i-bot-plus" /></svg>

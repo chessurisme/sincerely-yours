@@ -610,6 +610,13 @@
 	.cv-full {
 		--tabbar-h: 0px;
 	}
+	.app > .orbit-page {
+		padding-bottom: calc(var(--tabbar-h) + var(--safe-b));
+	}
+	/* The keyboard is up: the chat's box sits on it. */
+	.app > .tabbar--away ~ .orbit-page {
+		padding-bottom: 0;
+	}
 	/* Clear of the tabs. */
 	#app > .index-page {
 		padding-bottom: calc(var(--tabbar-h) + var(--sp-lg) + var(--safe-b));
@@ -1659,4 +1666,10 @@
 .home-pin__index-icon {
 	width: 40px;
 	height: 40px;
+}
+
+/* Orbit's chat has Canvas's place while Orbit is on (views/side.js: markOrbit). */
+:root:not(.orbit-on) [data-orbit-tab],
+.orbit-on :is(.side__item, .tabbar__tab)[data-nav="canvas"] {
+	display: none;
 }

@@ -7,6 +7,7 @@ import * as attFiles from "../services/attachments.js";
 import { withAiCaptions } from "../models/captions.js";
 import { db } from "../models/db.js";
 import { articleInFlight } from "../models/link-fetches.js";
+import { mediumTitle, mendMedium } from "../models/medium-mend.js";
 import { normalizeArticle } from "../models/note-schema.js";
 import { isPrivate } from "../models/private-cards.js";
 import { session } from "../models/reader-session.js";
@@ -188,6 +189,18 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 	}
 }
 
+/** Medium cards saved while their pictures' addresses led nowhere (models/medium-mend.js): put right, once per device. */
+async function mendMediumCards() {
+	const mended = (n) => ({ ...n, body: mendMedium(n.body), title: mediumTitle(n.title) || n.title, article: { ...n.article, title: mediumTitle(n.article.title) || n.article.title } });
+	const broken = (n) => n.article && (mendMedium(n.body) !== n.body || (n.article.source === "Medium" && mediumTitle(n.title) !== (n.title || "")));
+	for (const { id } of state.notes.filter(broken)) {
+		const cur = state.notes.find((n) => n.id === id);
+		if (cur) await saveNoteChange({ ...mended(cur), updatedAt: new Date().toISOString() }, { base: cur });
+		markDirty();
+	}
+	await db.setSetting("mendedMedium", true);
+}
+
 /** Fetch every lone link still waiting (synced from elsewhere, or saved offline). */
 export async function resolvePendingArticles() {
 	// Set as the app opens: first asked while saving a card, it came out later than that card, which was then never sent.
@@ -201,6 +214,7 @@ export async function resolvePendingArticles() {
 		const medium = state.notes.filter((x) => !x.article && x.linkChecked && cardLink(x.body) && mediumStory(cardLink(x.body).url));
 		for (const n of medium) await resolveArticle(n.id, { retry: true });
 	}
+	if (!state.offline && !(await db.getSetting("mendedMedium"))) await mendMediumCards().catch(noted("The pictures of some Medium cards could not be put right", { part: "Links" }));
 	// Then the new cards the AI hasn't seen yet, once the app has settled.
 	if (!state.offline) setTimeout(() => import("./ai-fill.js").then((m) => m.catchUp()).catch(noted("The AI could not catch up on waiting cards", { part: "AI" })), 15000);
 }
