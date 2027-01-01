@@ -1,6 +1,6 @@
 /* ==========================================================================
    The sheets that list cards or Indexes to pick from: Add cards and Add to
-   Index (controllers/indexes.js), and Add a card, Move to and Copy into
+   Index (controllers/index-pick.js), and Add a card, Move to and Copy into
    (controllers/child-cards.js). Both load this: kept with the Index pages'
    styles, a list opened from the reader had none and ran off the screen.
    ========================================================================== */

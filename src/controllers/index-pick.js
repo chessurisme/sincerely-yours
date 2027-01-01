@@ -1,5 +1,7 @@
 // The sheets to pick from: cards for an Index, an Index to put inside one, and
 // Indexes for a card.
+// Beside the sheets that need it: a file that opened them without it got a sheet taller than the window.
+import "../styles/components/index-pick.css";
 import { placesOf, rootIndexes, SOFT_DEPTH, sortIndexes, tooDeep, wouldLoop } from "../models/index-rules.js";
 import { addToIndex, findIndex, removeFromIndex } from "../models/indexes.js";
 import { pickMatches } from "../models/card-pick.js";

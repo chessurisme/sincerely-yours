@@ -54,7 +54,7 @@ Files: `models/index-search.js`, `controllers/index-find.js`, `controllers/index
 
 ## Picking a card or an Index
 
-Picking a card or an Index from a list (Add cards, Add to Index, Add a card, Move to, Copy into): the sheet never outgrows the window, only its list scrolls (`showSheet`'s `className: "sheet--pick"`); a card is found by name, tag or ID, however the ID was copied (`pickMatches`, tested). Its styles load with whichever controller opens it, never with the Index pages' own
+Picking a card or an Index from a list (Add cards, Add to Index, Add a card, Move to, Copy into): the sheet never outgrows the window, only its list scrolls (`showSheet`'s `className: "sheet--pick"`); a card is found by name, tag or ID, however the ID was copied (`pickMatches`, tested). Its styles are imported by the files that build the lists (`index-pick.js`, `child-cards.js`), never by the Index pages. Outside the Index pages these sheets open through `controllers/indexes.js`, which also brings the New Index sheet's styles: Orbit once skipped it, and its "Pick an Index" was taller than the window
 
 Files: `models/card-pick.js`, `styles/components/index-pick.css`, `controllers/child-cards.js: pickCard`, `controllers/index-pick.js: openPicker`, `chooseIndexes`
 
