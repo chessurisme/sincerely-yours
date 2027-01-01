@@ -1,6 +1,7 @@
 // The file viewer. Opening a FileCard shows the file before anything
 // downloads. Text files (notes, data, code) read in a monospaced, read-only
-// pane; other files show what they are and offer the download.
+// pane, a web page as a safe preview with its code a tap away (html-preview.js);
+// other files show what they are and offer the download.
 import { noted } from "../models/problems.js";
 import * as att from "../models/attachments.js";
 import * as attFiles from "../services/attachments.js";
@@ -35,6 +36,14 @@ export async function openFileView(id) {
 			return;
 		}
 	}
+	if (isWebPage(meta)) {
+		const page = await webPage(meta).catch(noted("A page could not be previewed", { part: "Files" }, null));
+		if (fileviewMeta !== meta) return;
+		if (page) {
+			fileviewBody.append(page);
+			return;
+		}
+	}
 	const read = await attFiles.readText(meta).catch(noted("A file could not be read", { part: "Files" }, null));
 	if (fileviewMeta !== meta) return; // closed or switched meanwhile
 	const cues = read && isSubtitleName(meta.name) ? parseSubtitles(read.text, meta.name) : [];
@@ -43,18 +52,7 @@ export async function openFileView(id) {
 		return;
 	}
 	if (read) {
-		const pre = document.createElement("pre");
-		pre.className = "fileview__text";
-		pre.tabIndex = 0;
-		pre.setAttribute("aria-label", `Contents of ${meta.name}`);
-		pre.textContent = read.text;
-		fileviewBody.append(pre);
-		if (read.truncated) {
-			const note = document.createElement("p");
-			note.className = "fileview__note";
-			note.textContent = `Showing the first ${attView.sizeLabel(attFiles.TEXT_LIMIT)} of ${attView.sizeLabel(meta.size)}. Download it to see the rest.`;
-			fileviewBody.append(note);
-		}
+		fileviewBody.append(...textView(read, meta));
 		return;
 	}
 	const here = !!(await attFiles.blobFor(meta.id));
@@ -73,6 +71,32 @@ export async function openFileView(id) {
 			: "This file isn't on this device.";
 	box.append(badge, name, info);
 	fileviewBody.append(box);
+}
+
+/** A text file as written, with a line under it when only its start shows. */
+function textView(read, meta) {
+	const pre = document.createElement("pre");
+	pre.className = "fileview__text";
+	pre.tabIndex = 0;
+	pre.setAttribute("aria-label", `Contents of ${meta.name}`);
+	pre.textContent = read.text;
+	if (!read.truncated) return [pre];
+	const note = document.createElement("p");
+	note.className = "fileview__note";
+	note.textContent = `Showing the first ${attView.sizeLabel(attFiles.TEXT_LIMIT)} of ${attView.sizeLabel(meta.size)}. Download it to see the rest.`;
+	return [pre, note];
+}
+
+const isWebPage = (meta) => /^(text\/html|application\/xhtml\+xml)$/i.test(meta.type || "") || /\.x?html?$/i.test(meta.name);
+// Past this a page is read whole, laid out and kept in memory twice: its code is enough.
+const PAGE_LIMIT = 8 * 1024 * 1024;
+
+/** A saved page's preview and its code, or null when it isn't here or is too big. */
+async function webPage(meta) {
+	const blob = await attFiles.blobFor(meta.id);
+	if (!blob || blob.size > PAGE_LIMIT) return null;
+	const [{ htmlPreview }, html, read] = await Promise.all([import("./html-preview.js"), blob.text(), attFiles.readText(meta)]);
+	return read && htmlPreview(html, meta.name, textView(read, meta));
 }
 
 /**

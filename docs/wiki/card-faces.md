@@ -24,7 +24,7 @@ TED is its own kind (`type:ted`, a `tv` icon; `type:video` finds it too): a talk
 
 ## HTML from outside
 
-(card and reader markdown, comments, quotes, the dictionary) is cleaned by `utils/purify.js: purify`, never `DOMPurify.sanitize` directly: it also drops every form part (a password box could send to another site), keeping only a checklist's tick box (`isFormPart`, tested).
+(card and reader markdown, comments, quotes, the dictionary) is cleaned by `utils/purify.js: purify`, never `DOMPurify.sanitize` directly: it also drops every form part (a password box could send to another site), keeping only a checklist's tick box (`isFormPart`, tested). Styles go as well, since they reach past the card and could hide or cover the app: `<style>`, `style=""` and every class but the ones the Markdown itself writes before the cleaning (`ownClasses`, tested). A new class of that kind is added to `OWN_CLASS`; what is drawn after the cleaning (callouts, tables, picture widths) is not touched by it.
 
 ## A link being read
 
@@ -67,6 +67,15 @@ Each tile's own height is kept when measured (`masonry.js: measured`); the gap-f
 
 - (a ZIP, a document, an app): `views/attachments.js: fileCard`, a page icon in its family's color (`models/attachments.js: fileKind`, tested; colors by `data-family` in `styles/components/attachments.css`), the name, "ZIP archive · 46 MB" and a chevron. On an old canvas's box a card of only files shows its first file large (`views/canvas/box-face.js: fileFace`).
 - The file viewer opens beside the side panel on a computer (`styles/components/file-viewer.css`). Details shows "Files" instead of words for a card with no words; `wordCount` skips file names.
+
+## Saved web pages
+
+An `.html` file on a card is kept and downloaded byte for byte. The file viewer shows a safe preview, with its code a tap away; anyone who wants the whole page working downloads it and opens it in a browser.
+
+- `utils/safe-page.js: safePage` makes the copy to show: no scripts, frames or refreshes, no links (a `#jump` would open the app itself in the frame), and a CSP that blocks the web (only pictures and fonts kept inside the file show).
+- `views/html-preview.js` (loaded on first use, with its CSS) puts it in a frame with an empty `sandbox`. **Never give that frame `allow-scripts` or `allow-same-origin`:** the page could come from anyone, and the app's notes and Google sign-in are on this address.
+- A page that is empty until its code runs (many React pages) shows its code and says why. So does one over 8 MB, with no note.
+- `tests/e2e/saved-html.spec.js` checks all of it.
 
 ## App
 
