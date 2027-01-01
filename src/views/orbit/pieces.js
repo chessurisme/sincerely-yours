@@ -249,6 +249,14 @@ export function keepEl(turn) {
 	return row;
 }
 
+/** Under an answer Orbit gave by itself: that it did, and a way to ask the AI instead while it is the newest (`last`). */
+export function aloneEl(turn, last) {
+	const row = el("div", "orbit-chat__keep orbit-chat__alone");
+	row.append(el("span", "orbit-box__note", "Answered on this device"));
+	if (last) row.append(button("Ask the AI instead", { tone: "text", data: { ai: turn.id } }));
+	return row;
+}
+
 /**
  * Cards Orbit found, to tick and add to the chat. `had` are the ones in it already, `room`
  * how many more fit, `ticked` the ones ticked, `all` whether the whole list is shown.

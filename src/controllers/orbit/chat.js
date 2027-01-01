@@ -2,6 +2,7 @@
 // deleting one. What is kept: models/orbit-chats.js; how it is drawn: views/orbit/chat.js.
 import { addTurns, answerNote, changeOffer, chatCards, CHATS_KEY, chatsFull, cleanChats, deleteChat, emptyOldChats, markKept, MAX_CARDS, mergeChats, openChat as goingOn, REST_MS, restoreChat, trashChat, trashedChats } from "../../models/orbit-chats.js";
 import { orbitName } from "../../models/orbit-on.js";
+import { answerAlone } from "../../models/orbit-alone.js";
 import { WEEK_KEY, weekDue, weekStarts } from "../../models/orbit-week.js";
 import { cardsTyped, mayAsk } from "../../models/orbit-words.js";
 import { idStarts } from "../../models/card-pick.js";
@@ -94,7 +95,7 @@ function paintSend() {
 	b.classList.toggle("is-stop", stops);
 	b.title = stops ? "Stop" : "Send";
 	b.setAttribute("aria-label", b.title);
-	b.disabled = !stops && (resting() || !!pending || !(box.value.trim() || draftOf(current).cards.length));
+	b.disabled = !stops && (!!pending || !(box.value.trim() || draftOf(current).cards.length));
 }
 
 /** What a list of found cards shows for an offer (views/orbit/pieces.js). */
@@ -259,11 +260,40 @@ const TROUBLE = {
 	not_here: "The chat doesn't work in your country yet.",
 	nokey: "The chat isn't set up on the server yet.",
 	failed: "No answer came. Please try again.",
+	get asleep() {
+		return `${orbitName()} can't ask the AI until ${clockTime(new Date(orbit.until).toISOString())}. It can still find, count, sort and change cards by itself.`;
+	},
 };
 
-/** Sends what is in the box, or `said`: a quick reply that was tapped. What was being typed then stays. */
-async function send(said = "") {
-	if (pending || resting()) return;
+/** What Orbit can answer by itself (models/orbit-alone.js), as askOrbit answers; null when it takes the AI. */
+async function bySelf({ text, cards, chat }) {
+	try {
+		const got = answerAlone({ text, cards, chat, name: orbitName(), uid });
+		if (!got) return null;
+		const offers = await readyOffers(got.offers);
+		// What it offers can't be done to this card: the AI may say why.
+		return got.offers.length && !offers.length ? null : { ...got, offers, status: "ok" };
+	} catch (e) {
+		report("Orbit could not answer by itself, so the AI is asked", e, { level: "warn", part: "AI" });
+		return null;
+	}
+}
+
+/** Answers a message: by itself when it can, and with the AI for the rest or when told to (`ai`). */
+async function answerTo({ text, cards, chat, ai, signal }) {
+	const alone = ai ? null : await bySelf({ text, cards, chat });
+	if (alone && (alone.sure || resting())) return alone;
+	if (resting()) return { status: "asleep" };
+	setMood("think");
+	const got = await askOrbit({ question: text, cards, chat, signal });
+	if (got.status === "resting") setMood("rest", got.until);
+	// The AI can't be asked: what was found here is better than nothing.
+	return alone && got.status !== "ok" && got.status !== "stopped" ? alone : got;
+}
+
+/** Sends what is in the box, or `said`: a quick reply that was tapped, or a question again for the AI (`ai`). What was being typed then stays. */
+async function send(said = "", { ai = false } = {}) {
+	if (pending) return;
 	const typing = said && box.value;
 	const text = said || box.value.trim();
 	// A card's ID typed in the message brings the card along.
@@ -284,15 +314,14 @@ async function send(said = "") {
 	box.value = typing || "";
 	growBox();
 	paint();
-	setMood("think");
 	haptic("tap");
 	let got;
 	try {
-		got = await askOrbit({ question: text, cards, chat, signal: pending.stop.signal });
+		got = await answerTo({ text, cards, chat, ai, signal: pending.stop.signal });
 		if (got.status === "ok") {
 			const id = from === NEW ? uid() : from;
 			const offers = await readyOffers(got.offers).catch(noted("What Orbit offered could not be made ready", { part: "AI" }, []));
-			const answer = { id: uid(), who: "orbit", text: got.answer, at: new Date().toISOString(), offers, replies: got.replies };
+			const answer = { id: uid(), who: "orbit", text: got.answer, at: new Date().toISOString(), offers, replies: got.replies, ...(got.alone ? { alone: got.alone } : {}) };
 			await keep((now) => addTurns(now, id, [asked, answer], got.notes));
 			// Still looking at it: a chat that just got its first answer has its own ID now.
 			if (current === from) current = id;
@@ -314,15 +343,23 @@ async function send(said = "") {
 		// Back in the box, under anything typed in the meantime.
 		const typed = draftOf(from);
 		drafts.set(from, { text: [text, typed.text].filter(Boolean).join("\n"), cards: [...new Set([...cards, ...typed.cards])].slice(0, MAX_CARDS) });
-		if (got.status !== "resting" && got.status !== "stopped") trouble = { chat: from, retry: got.status !== "not_here" && got.status !== "nokey", text: TROUBLE[got.status] || TROUBLE.failed, signIn: got.status === "needs_sign_in" || got.status === "needs_age" };
+		if (got.status !== "resting" && got.status !== "stopped") trouble = { chat: from, retry: !["not_here", "nokey", "asleep"].includes(got.status), text: TROUBLE[got.status] || TROUBLE.failed, signIn: got.status === "needs_sign_in" || got.status === "needs_age" };
 		if (current === from) {
 			box.value = drafts.get(from).text;
 			growBox();
 		}
 	}
-	setMood(got.status === "ok" ? "answer" : got.status === "resting" ? "rest" : "wait", got.until);
+	// Asleep, it stays so: what it did by itself needs no messages.
+	if (!resting()) setMood(got.status === "ok" ? "answer" : "wait");
 	paint();
 	if (part === "list") drawList();
+}
+
+/** Asks the AI what Orbit answered by itself: it may have read the question wrong. */
+function askAgain(turnId) {
+	const turns = chatNow()?.turns || [];
+	const asked = turns.slice(0, turns.findIndex((t) => t.id === turnId)).findLast((t) => t.who === "me");
+	if (asked) send(asked.text, { ai: true });
 }
 
 /** An answer nobody is looking at: the red dot, and a notification when the app is away and the person wants one. */
@@ -594,6 +631,7 @@ function build() {
 		if (b?.dataset.restore) return changeList((now) => restoreChat(now, b.dataset.restore), "The chat was not restored. Please try again.");
 		if (b?.dataset.forever) return askForever("Delete this chat forever?", [b.dataset.forever]);
 		if (b?.dataset.reply) return send(b.dataset.reply);
+		if (b?.dataset.ai) return askAgain(b.dataset.ai);
 		if (b?.dataset.act) return act(b);
 		if (b?.dataset.add) return addFound(b.dataset.add);
 		if (b?.dataset.keep) return keepAnswer(b);

@@ -138,7 +138,7 @@ test("a chat can be deleted from the list, and brought back", async ({ page }) =
 
 test("a message that gets no answer goes back in the box, and Orbit rests when its messages are used up", async ({ page }) => {
 	const reply = { status: 502, json: { error: "upstream" } };
-	await open(page, { answer: reply });
+	const asked = await open(page, { answer: reply });
 	await face(page).click();
 	const panel = chat(page);
 	const box = panel.getByRole("textbox", { name: "Message to Orbit" });
@@ -150,8 +150,16 @@ test("a message that gets no answer goes back in the box, and Orbit rests when i
 	Object.assign(reply, { status: 429, json: { error: "used_up", retryAfter: 60 } });
 	await panel.getByRole("button", { name: "Send" }).click();
 	await expect(panel.getByText(/^Resting until/)).toBeVisible();
-	await expect(panel.getByRole("button", { name: "Send" })).toBeDisabled();
 	await expect(panel.getByRole("button", { name: "Play with Orbit" })).toBeDisabled();
+	// Asleep, it sends nothing more, but what it can do by itself still works.
+	await panel.getByRole("button", { name: "Send" }).click();
+	await expect(panel.getByRole("alert")).toContainText("can't ask the AI until");
+	await expect(box).toHaveValue("Are you there?");
+	await box.fill("find my adobo cards");
+	await panel.getByRole("button", { name: "Send" }).click();
+	await expect(panel.getByText("1 card found")).toBeVisible();
+	await expect(panel.getByText(/^Resting until/)).toBeVisible();
+	expect(asked).toHaveLength(2);
 });
 
 test("the face is on Home, Cards and Index only; outside the chat or Escape closes it", async ({ page }, info) => {
@@ -369,7 +377,7 @@ test("an Index from a chat holds the cards left ticked, and can be undone", asyn
 	await page.reload();
 	await face(page).click();
 	const panel = chat(page);
-	await panel.getByRole("textbox", { name: "Message to Orbit" }).fill("Put my stew cards together");
+	await panel.getByRole("textbox", { name: "Message to Orbit" }).fill("Which stews would go well in one list?");
 	await panel.getByRole("button", { name: "Send" }).click();
 	await expect(panel.getByRole("button", { name: "Make Index with 9 cards" })).toBeVisible();
 	expect((await new AxeBuilder({ page }).include("#orbit-chat").analyze()).violations).toEqual([]);
@@ -385,9 +393,39 @@ test("an Index from a chat holds the cards left ticked, and can be undone", asyn
 	await expect.poll(() => indexNames(page)).toEqual([]);
 });
 
+test("plain asks are answered on the device, and the AI can be asked instead", async ({ page }) => {
+	const asked = await open(page);
+	await face(page).click();
+	const panel = chat(page);
+	const say = async (text) => {
+		await panel.getByRole("textbox", { name: "Message to Orbit" }).fill(text);
+		await panel.getByRole("button", { name: "Send" }).click();
+	};
+	await say("Find my adobo cards");
+	await expect(panel.getByText("1 card found")).toBeVisible();
+	await expect(panel.getByText("Answered on this device")).toBeVisible();
+	expect((await new AxeBuilder({ page }).include("#orbit-chat").analyze()).violations).toEqual([]);
+	// A change still waits for its button.
+	await say("tag aaaa1111 as travel");
+	await expect(panel.getByText("#travel")).toBeVisible();
+	expect((await stored(page, "notes", CARDS[0].id)).tags).toEqual([]);
+	await panel.getByRole("button", { name: "Add tags" }).click();
+	await expect.poll(async () => (await stored(page, "notes", CARDS[0].id)).tags).toEqual(["travel"]);
+	await say("what is left?");
+	await expect(panel.getByText("1 of 2 left in")).toBeVisible();
+	expect(asked).toHaveLength(0);
+	await panel.getByRole("button", { name: "Ask the AI instead" }).click();
+	await expect(panel.getByText("It is the one box left")).toBeVisible();
+	expect(asked).toHaveLength(1);
+	expect(asked[0].body).toMatchObject({ question: "what is left?", cards: [{ title: "Trip to Baguio" }] });
+	// Nothing found here: the AI may know other words for it.
+	await say("find my coffee cards");
+	await expect.poll(() => asked.length).toBe(2);
+});
+
 test("a card comes back on the day asked for, or another one picked", async ({ page }) => {
 	const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-	await open(page, { answer: { status: 200, json: { answer: "Ready.", actions: [{ do: "back", cards: [1], title: "", text: "", words: day(3) }], replies: [], notes: [] } } });
+	await open(page);
 	await face(page).click();
 	const panel = chat(page);
 	await panel.getByRole("textbox", { name: "Message to Orbit" }).fill("Show me this in three days aaaa1111");
@@ -405,7 +443,7 @@ test("one tap keeps an answer as a note that links its cards", async ({ page }) 
 	await open(page);
 	await face(page).click();
 	const panel = chat(page);
-	await panel.getByRole("textbox", { name: "Message to Orbit" }).fill("What is left? aaaa1111");
+	await panel.getByRole("textbox", { name: "Message to Orbit" }).fill("What should I do first? aaaa1111");
 	await panel.getByRole("button", { name: "Send" }).click();
 	await panel.getByRole("button", { name: "Keep as a note" }).click();
 	await expect(panel.getByText("Kept as a note")).toBeVisible();
@@ -413,7 +451,7 @@ test("one tap keeps an answer as a note that links its cards", async ({ page }) 
 	await panel.getByRole("button", { name: "Open", exact: true }).click();
 	await expect(page).toHaveURL(/#\/note\//);
 	const id = page.url().split("note/")[1];
-	expect(await stored(page, "notes", id)).toMatchObject({ title: "What is left? aaaa1111", body: "Book the bus.\n- It is the one box left\n\nCards used: [[aaaa1111]]" });
+	expect(await stored(page, "notes", id)).toMatchObject({ title: "What should I do first? aaaa1111", body: "Book the bus.\n- It is the one box left\n\nCards used: [[aaaa1111]]" });
 });
 
 test("once a week a new chat starts with a look back, until it is skipped", async ({ page }) => {

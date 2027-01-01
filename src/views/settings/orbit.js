@@ -25,7 +25,7 @@ export function buildOrbitPage(root) {
 			<svg class="icon icon--16" aria-hidden="true"><use href="#i-circle" /></svg><span class="row__label">Turn on Orbit</span>
 			<button class="toggle" type="button" role="switch" data-orbit-on aria-checked="false" aria-label="Turn on Orbit"><span class="toggle__knob"></span></button>
 		</div></li></ul>
-		<p class="orbit-about">It answers questions about your cards, finds them, and makes or changes them when you say yes. What you send goes to Google's Gemini, so keep private things out.</p>
+		<p class="orbit-about">It answers questions about your cards, finds them, and makes or changes them when you say yes. Simple asks, like finding a card, it answers on this device. Anything else you send goes to Google's Gemini, so keep private things out.</p>
 		<div class="orbit-choices" hidden>
 		<h2 class="rows-group__title"><label for="orbit-name">Name</label></h2>
 		<input class="orbit-name" id="orbit-name" type="text" maxlength="20" autocomplete="off" enterkeyhint="done" placeholder="Orbit" />

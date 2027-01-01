@@ -347,6 +347,9 @@
 	margin: 4px 0 0 -8px;
 	white-space: normal;
 }
+.orbit-chat__alone {
+	margin-left: 0;
+}
 .orbit-chat__keep .orbit-box__done {
 	padding-left: 8px;
 }
