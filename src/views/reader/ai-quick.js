@@ -106,7 +106,8 @@ function showSent(n) {
 	const p = (t) => Object.assign(document.createElement("p"), { className: "sheet__text", textContent: t });
 	box.append(p("This card was already sent to the AI."));
 	const gave = [];
-	if (n.article && n.article.summary) gave.push(n.article.summaryByHand ? "a summary (now in your words)" : "a summary");
+	const kept = n.article || n;
+	if (kept.summary) gave.push(kept.summaryByHand ? "a summary (now in your words)" : "a summary");
 	const feels = cardEmotions(n);
 	if (feels.length) gave.push(`feelings (${feels.slice(0, 3).join(", ")})`);
 	if (gave.length) box.append(p(`It has ${listed(gave)}.`));

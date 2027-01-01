@@ -5,6 +5,7 @@ import * as attFiles from "./attachments.js";
 import { captionKey } from "../models/captions.js";
 import { isPictureCard } from "../models/ai-auto.js";
 import { feelingText, pictureSources } from "../models/space.js";
+import { canvasPictures, wordsForAi } from "../models/words-for-ai.js";
 import { lyricsForAi, summaryMissesLyrics } from "../models/lyrics-for-ai.js";
 import { cardsToFeel, sendCard as sendFeelings } from "./feelings.js";
 import { picturesMayGo } from "./ai-gate.js";
@@ -65,6 +66,12 @@ async function keptPictures(n) {
 	return files.filter((f) => f.file);
 }
 
+/** The pictures on a canvas's board, as files, for its summary to look at. */
+async function boardPictures(n) {
+	const blobs = await Promise.all(canvasPictures(n.canvas).slice(0, MAX_PICTURES).map(blobOf));
+	return blobs.filter(Boolean);
+}
+
 /** What a link card sends for its summary: what it was fetched with, and the text kept in the note. */
 export async function summaryInput(n) {
 	return { ...n.article, body: n.body || "", files: await keptPictures(n), lyrics: lyricsForAi(n) };
@@ -84,8 +91,8 @@ export function missingParts(n) {
 	// A card that is only its pictures: what they show.
 	const pictures = isPictureCard(n);
 	if (pictures && !n.summary) out.push("look");
-	// A note the person wrote: its summary and tags, once (a summary written by hand stays).
-	if (!a && !pictures && !n.summary && !n.canvas && feelingText(n).length >= NOTE_MIN) out.push("note");
+	// A note, canvas or PDF of the person's: its summary and tags, once (a summary written by hand stays).
+	if (!a && !pictures && !n.summary && ((n.title || "").trim().length + wordsForAi(n).length >= NOTE_MIN || canvasPictures(n.canvas).length)) out.push("note");
 	if (pictures && !(n.title || "").trim()) out.push("title");
 	const key = picturesKey(n);
 	if (key && n.pictureTextFor !== key) out.push("words");
@@ -102,7 +109,7 @@ export function cardAiState(n) {
 	if (n.aiLocked) return "locked";
 	if (filling.has(n.id)) return "sending";
 	if (missingParts(n).length) return "send";
-	return feelingText(n) || n.article || picturesKey(n) ? "sent" : "empty";
+	return feelingText(n) || n.summary || n.article || picturesKey(n) ? "sent" : "empty";
 }
 
 // Worst first: what the button says when parts didn't come.
@@ -160,7 +167,7 @@ export async function fillMissing(n, { only = (_, parts) => parts } = {}) {
 			else if (!parts.includes("summary")) patch.article = { facts: [] };
 		}
 		if (parts.includes("note")) {
-			const { card, status: got } = await summarizeNoteStatus({ title: n.title, text: feelingText(n) });
+			const { card, status: got } = await summarizeNoteStatus({ type: n.canvas ? "canvas" : "note", title: n.title, text: wordsForAi(n), blobs: await boardPictures(n) });
 			if (got === "ok") {
 				patch.summary = card.summary;
 				filled.push("summary");

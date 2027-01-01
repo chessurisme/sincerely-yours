@@ -50,6 +50,8 @@ function question(type) {
 			? `${type === "music" ? "a song" : type === "album" ? "an album" : "a playlist"}. When its lyrics are given, read them closely: the summary says what the music is about and the exact feeling it carries (the story, the place it leaves the listener, the mood that grows through it), in your own words. Never quote or repeat the lyrics. Without lyrics, say what the music is and what it is known for, and don't guess at its words.`
 			: type === "note"
 			? "a note the person wrote themselves (a journal entry, a list, an idea, a plan). The summary says plainly what the note is about and what it holds, the way the person would say it back to themselves, never judging it or giving advice."
+			: type === "canvas"
+			? "a canvas the person made: a board, mind map, family tree or diagram. Its text lists the words on it, then what its lines join ('A -> B' is an arrow from A to B, 'A - B' a plain line); any pictures are ones on the board. The summary says plainly what the board is about, its main parts and how they connect, never describing arrows or layout, judging it or giving advice."
 			: type === "image" || type === "carousel"
 			? "a picture (or a set of pictures) the person saved. Describe what it shows and what it's useful for, from the pictures and their text."
 			: type === "post"
