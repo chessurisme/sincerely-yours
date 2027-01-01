@@ -238,11 +238,14 @@ function doneEl(words) {
 	return tick;
 }
 
-/** Under an answer: a button that keeps it as a note, or the way to that note. */
+/** Under an answer: a button that keeps it as a note, or the way to that note, and one that copies it. */
 export function keepEl(turn) {
 	const row = el("div", "orbit-chat__keep");
 	if (turn.kept && noteOf(turn.kept)) row.append(doneEl("Kept as a note"), button("Open", { tone: "text", data: { openCard: turn.kept } }));
 	else row.append(button("Keep as a note", { tone: "text", glyph: "bookmark", data: { keep: turn.id } }));
+	const copy = button("Copy", { tone: "text", glyph: "copy", data: { copy: turn.id } });
+	copy.setAttribute("aria-label", "Copy this answer");
+	row.append(copy);
 	return row;
 }
 

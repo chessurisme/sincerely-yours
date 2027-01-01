@@ -19,10 +19,10 @@ import { haptic } from "../../utils/haptics.js";
 import { cardWall } from "../../views/canvas/card-wall.js";
 import { openDatePicker } from "../../views/components/datepicker.js";
 import { showSheet, toast } from "../../views/components/sheet.js";
-import { coarsePointer, computer } from "../../views/media-queries.js";
+import { coarsePointer, computer, reduceMotion } from "../../views/media-queries.js";
 import { arriving } from "../../views/orbit/arrive.js";
 import { pokeOrbit, showOrbit } from "../../views/orbit/alive.js";
-import { buildChat, emptyCards, paintCard, paintList, paintName, paintPicked, paintTalk, showPart } from "../../views/orbit/chat.js";
+import { buildChat, emptyCards, filterList, paintCard, paintJump, paintList, paintName, paintPicked, paintTalk, showPart } from "../../views/orbit/chat.js";
 import { renderThread } from "../../views/thread/thread.js";
 import { tickOnCard } from "../card-tick.js";
 import { chooseIndexes } from "../index-pick.js";
@@ -75,7 +75,7 @@ async function readChats() {
 
 // ---- Drawing ----
 
-const MOODS = { wait: "Ask about your cards", think: "Thinking…", answer: "Here you go" };
+const MOODS = { wait: "", think: "Thinking…", answer: "Here you go" };
 
 function paintMood() {
 	if (!panel || panel.hidden) return;
@@ -83,12 +83,18 @@ function paintMood() {
 	showOrbit(panel.querySelector(".orbit-chat__me"), faceNow());
 	// Asleep: not to be poked. Its ring still turns.
 	panel.querySelector(".orbit-chat__me").disabled = resting();
-	panel.querySelector(".orbit-chat__mood").textContent = resting() ? `Resting until ${clockTime(new Date(orbit.until).toISOString())}` : MOODS[orbit.mood];
+	panel.querySelector(".orbit-chat__mood").textContent = resting() ? `Resting until ${clockTime(new Date(orbit.until).toISOString())}` : MOODS[orbit.mood] || chatNow()?.title || "Ask about your cards";
 	paintSend();
 }
 
 function paintSend() {
-	panel.querySelector(".orbit-chat__send").disabled = resting() || !!pending || !(box.value.trim() || draftOf(current).cards.length);
+	const b = panel.querySelector(".orbit-chat__send");
+	// While an answer is coming, the same button stops it.
+	const stops = pending?.chat === current;
+	b.classList.toggle("is-stop", stops);
+	b.title = stops ? "Stop" : "Send";
+	b.setAttribute("aria-label", b.title);
+	b.disabled = !stops && (resting() || !!pending || !(box.value.trim() || draftOf(current).cards.length));
 }
 
 /** What a list of found cards shows for an offer (views/orbit/pieces.js). */
@@ -110,7 +116,7 @@ function paint({ older = false, stay = false } = {}) {
 	paintTalk(panel, { older, stay, week, fresh, list: listOf, pages, chat: chatNow(), pending: pending?.chat === current ? pending : null, trouble: trouble?.chat === current ? trouble : null });
 	fresh = "";
 	paintPicked(panel, draftOf(current).cards);
-	paintSend();
+	paintMood();
 }
 
 // ---- The weekly look back (models/orbit-week.js) ----
@@ -198,7 +204,8 @@ function paintWall() {
 	const byId = typed ? state.notes.filter((n) => idStarts(n, typed)) : [];
 	const found = [...new Set([...byId, ...searchNotes(state.notes, typed).sort(byActivity)])].filter(mayAsk);
 	if (found.length) {
-		wall = cardWall(list, found);
+		const had = new Set(chatCards(chatNow()));
+		wall = cardWall(list, found, { picked: (id) => had.has(id) || draftOf(current).cards.includes(id) });
 		return;
 	}
 	wall = null;
@@ -208,8 +215,26 @@ function paintWall() {
 	list.replaceChildren(none);
 }
 
+function paintDone() {
+	const { length } = draftOf(current).cards;
+	panel.querySelector('[data-do="picked"]').textContent = length ? `Done (${length})` : "Done";
+}
+
+/** Picks a card on the wall, or takes it off again. The wall stays, so more can be picked. */
+function pickTile(tile) {
+	const id = tile.dataset.card;
+	const { cards } = draftOf(current);
+	if (chatCards(chatNow()).includes(id)) return toast("This card is in the chat already");
+	if (cards.includes(id)) setPicked(cards.filter((x) => x !== id));
+	else if (!addCards([id])) return;
+	haptic("tap");
+	tile.setAttribute("aria-pressed", String(draftOf(current).cards.includes(id)));
+	paintDone();
+}
+
 function openPicker() {
 	show("pick");
+	paintDone();
 	panel.querySelector("#orbit-find").value = "";
 	paintWall();
 	if (!coarsePointer.matches) panel.querySelector("#orbit-find").focus({ preventScroll: true });
@@ -252,7 +277,7 @@ async function send(said = "") {
 	const asked = { id: uid(), who: "me", text, at: new Date().toISOString(), ...(cards.length ? { cards } : {}) };
 	const from = current;
 	const chat = chatNow();
-	pending = { chat: from, text, cards };
+	pending = { chat: from, text, cards, since: Date.now(), stop: new AbortController() };
 	trouble = null;
 	drafts.delete(from);
 	if (typing) drafts.set(from, { text: typing, cards: [] });
@@ -263,7 +288,7 @@ async function send(said = "") {
 	haptic("tap");
 	let got;
 	try {
-		got = await askOrbit({ question: text, cards, chat });
+		got = await askOrbit({ question: text, cards, chat, signal: pending.stop.signal });
 		if (got.status === "ok") {
 			const id = from === NEW ? uid() : from;
 			const offers = await readyOffers(got.offers).catch(noted("What Orbit offered could not be made ready", { part: "AI" }, []));
@@ -289,7 +314,7 @@ async function send(said = "") {
 		// Back in the box, under anything typed in the meantime.
 		const typed = draftOf(from);
 		drafts.set(from, { text: [text, typed.text].filter(Boolean).join("\n"), cards: [...new Set([...cards, ...typed.cards])].slice(0, MAX_CARDS) });
-		if (got.status !== "resting") trouble = { chat: from, text: TROUBLE[got.status] || TROUBLE.failed, signIn: got.status === "needs_sign_in" || got.status === "needs_age" };
+		if (got.status !== "resting" && got.status !== "stopped") trouble = { chat: from, retry: got.status !== "not_here" && got.status !== "nokey", text: TROUBLE[got.status] || TROUBLE.failed, signIn: got.status === "needs_sign_in" || got.status === "needs_age" };
 		if (current === from) {
 			box.value = drafts.get(from).text;
 			growBox();
@@ -432,12 +457,14 @@ function addFound(offerId) {
 	focusBox();
 }
 
-async function copyCode(b) {
+const copyCode = (b) => copyText(b.closest(".orbit-code").querySelector("code").textContent);
+
+async function copyText(text) {
 	try {
-		await navigator.clipboard.writeText(b.closest(".orbit-code").querySelector("code").textContent);
+		await navigator.clipboard.writeText(text);
 		toast("Copied");
 	} catch (e) {
-		report("Code from Orbit could not be copied", e, { level: "warn", part: "App" });
+		report("Words from Orbit could not be copied", e, { level: "warn", part: "App" });
 		toast("This browser did not let it be copied");
 	}
 }
@@ -516,6 +543,12 @@ const DO = {
 	"week-lost": () => findLost(new Set((lastWeek()?.cards || []).map((n) => n.id))),
 	"week-skip": skipWeek,
 	new: () => openIn(NEW),
+	again: () => send(),
+	jump: () => {
+		const talk = panel.querySelector(".orbit-chat__talk");
+		talk.focus({ preventScroll: true });
+		talk.scrollTo({ top: talk.scrollHeight, behavior: reduceMotion.matches ? "auto" : "smooth" });
+	},
 	close: () => close(),
 	poke: () => pokeOrbit(panel.querySelector(".orbit-chat__me")),
 	older: () => {
@@ -564,6 +597,7 @@ function build() {
 		if (b?.dataset.act) return act(b);
 		if (b?.dataset.add) return addFound(b.dataset.add);
 		if (b?.dataset.keep) return keepAnswer(b);
+		if (b?.dataset.copy) return copyText(chatNow()?.turns.find((t) => t.id === b.dataset.copy)?.text || "");
 		if (b?.dataset.home) return putHome(b);
 		if (b?.dataset.day) return otherDay(b);
 		if (b?.dataset.choose) return chooseIndexes(state.notes.filter((n) => n.id === b.dataset.choose));
@@ -582,7 +616,7 @@ function build() {
 		if (b?.dataset.look) return preview(b.dataset.look);
 		if (b?.dataset.off) return setPicked(draftOf(current).cards.filter((id) => id !== b.dataset.off));
 		const tile = e.target.closest(".cv-wall .tile");
-		if (tile && addCards([tile.dataset.card])) return openIn(current);
+		if (tile) return pickTile(tile);
 		// A tap on an answer still coming in shows the rest of it at once.
 		const talk = e.target.closest(".orbit-chat__talk");
 		if (talk && !b && arriving(talk)) paint({ stay: true });
@@ -621,8 +655,12 @@ function build() {
 	});
 	panel.querySelector(".orbit-chat__box").addEventListener("submit", (e) => {
 		e.preventDefault();
-		send();
+		if (pending?.chat !== current) send();
+		// The second click of a double click on Send is not a Stop.
+		else if (Date.now() - pending.since > 600) pending.stop.abort();
 	});
+	panel.querySelector(".orbit-chat__talk").addEventListener("scroll", () => paintJump(panel), { passive: true });
+	panel.querySelector(".orbit-chat__list").addEventListener("input", (e) => e.target.id === "orbit-find-chat" && filterList(panel, all, e.target.value));
 	box.addEventListener("input", () => {
 		drafts.set(current, { ...draftOf(current), text: box.value });
 		growBox();

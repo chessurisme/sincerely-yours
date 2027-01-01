@@ -37,10 +37,10 @@ async function rest(seconds) {
 
 /**
  * Asks. `chat` is the chat so far (null for a new one), `cards` the IDs picked for this
- * message. Resolves { status: "ok", answer, offers, replies, notes } or { status: "needs_sign_in" |
+ * message; `signal` stops it. Resolves { status: "ok", answer, offers, replies, notes } or { status: "needs_sign_in" |
  * "needs_age" | "offline" | "busy" | "resting" (with `until`) | "not_here" | "nokey" | "failed" }.
  */
-export async function askOrbit({ question, cards, chat }) {
+export async function askOrbit({ question, cards, chat, signal }) {
 	let token;
 	try {
 		token = await getAccessToken();
@@ -56,6 +56,7 @@ export async function askOrbit({ question, cards, chat }) {
 	const notes = [...new Set([...chatCards(chat), ...cards])].map((id) => state.notes.find((n) => n.id === id)).filter(mayAsk).slice(0, MAX_CARDS);
 	const blobs = (await Promise.all(picturesForOrbit(notes).map(blobOf))).filter(Boolean);
 	const pictures = await smallPictures(blobs);
+	if (signal.aborted) return { status: "stopped" };
 	const body = {
 		type: "chat",
 		question,
@@ -81,14 +82,19 @@ export async function askOrbit({ question, cards, chat }) {
 
 	let res;
 	try {
-		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body), signal: AbortSignal.timeout(GIVE_UP) });
+		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body), signal: AbortSignal.any([AbortSignal.timeout(GIVE_UP), signal]) });
 	} catch (e) {
+		if (signal.aborted) {
+			log("off");
+			return { status: "stopped" };
+		}
 		report("Orbit could not be reached", e, { level: "warn", part: "AI" });
 		const late = e?.name === "TimeoutError";
 		log(late ? "failed" : "offline");
 		return { status: late ? "failed" : "offline" };
 	}
 	const data = await res.json().catch(() => ({}));
+	if (signal.aborted) return { status: "stopped" };
 	if (res.ok && typeof data.answer === "string" && data.answer) {
 		log("ok", res, data);
 		return { status: "ok", answer: data.answer, offers: offersFrom(data.actions, notes.map((n) => n.id), uid), replies: data.replies, notes: data.notes };

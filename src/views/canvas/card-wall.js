@@ -29,8 +29,8 @@ function box(cls) {
 	return el;
 }
 
-/** Fills `list` (what scrolls) with `cards`. `stop` ends the drawing of more. */
-export function cardWall(list, cards) {
+/** Fills `list` (what scrolls) with `cards`. `stop` ends the drawing of more. `picked(id)`, where more than one can be picked: whether a card is. */
+export function cardWall(list, cards, { picked = null } = {}) {
 	const wall = box("cv-wall");
 	const columns = [box("cv-wall__col"), box("cv-wall__col")];
 	const waiting = box("cv-wall__col cv-wall__new");
@@ -63,6 +63,7 @@ export function cardWall(list, cards) {
 
 	function more() {
 		const tiles = cards.slice(drawn, drawn + BATCH).map(wallTile);
+		if (picked) for (const t of tiles) t.setAttribute("aria-pressed", String(picked(t.dataset.card)));
 		drawn += tiles.length;
 		waiting.append(...tiles);
 		for (const tile of tiles) sizes.observe(tile);

@@ -29,6 +29,8 @@ A little Saturn that answers questions about a person's cards, finds them, and m
 
 - A small window on a computer, where a click outside closes it; the whole screen on a phone. What was typed and picked is kept for each chat until the app closes.
 - + shows the cards as they look (the Canvas's `views/canvas/card-wall.js`). Words or an ID find one, and an ID typed in the message brings its card along. At most 7 cards in a chat and 6 pictures at once (`models/orbit-words.js`).
+- The picker stays open: a tap picks a card or takes it off, and Done goes back. While an answer is coming, three dots stand where it will be and Send is Stop (`AbortController`): the message goes back in the box, but Google may have read it and it counts. A message that got no answer has Try again.
+- Under Orbit's name stands what the chat is about. Messages from other days have their day over them. A button goes to the newest message while it is out of sight, and the list of chats has a search from six chats on (`filterList`).
 - The newest 30 messages are drawn, then 30 more at a time (Show older messages). The cards drawn in the picker are let go when it closes, since they hold pictures.
 - A tap on a card in the chat looks at it. Its checkboxes can be ticked, which changes the real card (`controllers/card-tick.js`, shared with Cards). Its links do nothing.
 - A question is kept only together with its answer. One that got no answer, or none in 90 seconds, goes back in the box.

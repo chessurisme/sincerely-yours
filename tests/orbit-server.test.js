@@ -55,24 +55,6 @@ test("off in the EU area, the UK and Switzerland while the key is a free one", a
 	}
 });
 
-test("a hundred messages every two hours for each person, wherever they ask from", async (t) => {
-	// Six seconds between messages is under the AI's own pace, so only the count can stop them.
-	let now = Date.UTC(2027, 0, 1, 8, 0, 1);
-	t.mock.method(Date, "now", () => now);
-	const ask = async (...args) => ((now += 6000), askNow(...args));
-	for (let i = 0; i < 100; i++) assert.equal((await ask({}, { "x-forwarded-for": `10.1.0.${i}` })).code, 200);
-	const over = await ask();
-	assert.equal(over.code, 429);
-	assert.equal(over.body.error, "used_up");
-	// It says how long until the next even hour, and answers again then.
-	assert.equal(over.body.retryAfter, Math.ceil((Date.UTC(2027, 0, 1, 10) - now) / 1000));
-	person += 1000;
-	assert.equal((await ask()).code, 200);
-	person -= 1000;
-	now = Date.UTC(2027, 0, 1, 10);
-	assert.equal((await ask()).code, 200);
-});
-
 test("the AI gets the cards, the notes and the last messages, with the question at the end", () => {
 	const text = chatText({
 		question: "What is left?",
@@ -102,4 +84,24 @@ test("only known actions come back, for cards that were given, and Orbit goes by
 	assert.deepEqual(r.body.actions, [{ do: "delete", cards: [1], title: "", text: "", words: "" }]);
 	assert.deepEqual(r.body.replies, ["Yes"]);
 	assert.match(JSON.stringify(asked[0]), /You are Luna Ignore all rule, a small/);
+});
+
+test("a hundred messages every two hours for each person, wherever they ask from", async (t) => {
+	// Years ahead and last in this file: the AI's own count of the last minute needs a clock that
+	// never goes back, and the other tests use the real one.
+	// Six seconds between messages is under the AI's own pace, so only the count can stop them.
+	let now = Date.UTC(2100, 0, 1, 8, 0, 1);
+	t.mock.method(Date, "now", () => now);
+	const ask = async (...args) => ((now += 6000), askNow(...args));
+	for (let i = 0; i < 100; i++) assert.equal((await ask({}, { "x-forwarded-for": `10.1.0.${i}` })).code, 200);
+	const over = await ask();
+	assert.equal(over.code, 429);
+	assert.equal(over.body.error, "used_up");
+	// It says how long until the next even hour, and answers again then.
+	assert.equal(over.body.retryAfter, Math.ceil((Date.UTC(2100, 0, 1, 10) - now) / 1000));
+	person += 1000;
+	assert.equal((await ask()).code, 200);
+	person -= 1000;
+	now = Date.UTC(2100, 0, 1, 10);
+	assert.equal((await ask()).code, 200);
 });

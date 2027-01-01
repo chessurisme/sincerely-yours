@@ -73,6 +73,8 @@ test("a question goes with the picked card, and the chat, its notes and its card
 	await panel.getByRole("searchbox", { name: "Find a card" }).fill("aaaa11");
 	await expect(panel.locator(".cv-wall .tile")).toHaveCount(1);
 	await panel.locator(".cv-wall .tile").click();
+	await expect(panel.locator(".cv-wall .tile")).toHaveAttribute("aria-pressed", "true");
+	await panel.getByRole("button", { name: "Done (1)" }).click();
 	await panel.getByRole("textbox", { name: "Message to Orbit" }).fill("What is left? bbbb2222");
 	await panel.getByRole("button", { name: "Send" }).click();
 	await expect(panel.getByRole("listitem").filter({ hasText: "It is the one box left" })).toBeVisible();
@@ -144,6 +146,7 @@ test("a message that gets no answer goes back in the box, and Orbit rests when i
 	await panel.getByRole("button", { name: "Send" }).click();
 	await expect(panel.getByRole("alert")).toContainText("No answer came");
 	await expect(box).toHaveValue("Are you there?");
+	await expect(panel.getByRole("button", { name: "Try again" })).toBeVisible();
 	Object.assign(reply, { status: 429, json: { error: "used_up", retryAfter: 60 } });
 	await panel.getByRole("button", { name: "Send" }).click();
 	await expect(panel.getByText(/^Resting until/)).toBeVisible();
@@ -458,4 +461,44 @@ test("a new answer comes in word by word, then a skeleton, then its box; a tap s
 	await panel.locator(".orbit-chat__answer").filter({ has: page.locator(".orbit-fade") }).first().click();
 	await expect(save).toBeVisible({ timeout: 500 });
 	await expect(panel.locator(".orbit-skeleton")).toHaveCount(0);
+});
+
+test("an answer on its way can be stopped, and the message comes back", async ({ page }) => {
+	await open(page);
+	await page.route("**/api/summarize", () => {}); // never answers
+	await face(page).click();
+	const panel = chat(page);
+	const box = panel.getByRole("textbox", { name: "Message to Orbit" });
+	await box.fill("Wait, not this");
+	await panel.getByRole("button", { name: "Send" }).click();
+	await expect(panel.locator(".orbit-chat__dots")).toBeVisible();
+	await page.waitForTimeout(700); // sooner, it would be a double click
+	await panel.getByRole("button", { name: "Stop" }).click();
+	await expect(box).toHaveValue("Wait, not this");
+	await expect(panel.locator(".orbit-chat__dots")).toHaveCount(0);
+	await expect(panel.getByRole("alert")).toHaveCount(0);
+	await expect(panel.getByRole("button", { name: "Send" })).toBeEnabled();
+});
+
+test("old messages have their day, the newest is one tap away, and a chat can be found by its words", async ({ page }) => {
+	await open(page);
+	const day = (d) => new Date(Date.now() - d * 864e5).toISOString();
+	const made = (id, d, text) => ({ id, changedAt: day(d), title: `Chat ${id}`, notes: [], turns: [{ id: `${id}q`, who: "me", text: "Hm", at: day(d) }, { id: `${id}a`, who: "orbit", text, at: day(d) }] });
+	const long = made("one", 0, "Words of an answer. ".repeat(200));
+	long.turns.unshift({ id: "old", who: "me", text: "Before", at: day(1) });
+	await settings(page, { settings: [["orbitChats", { chats: [long, ...[2, 3, 4, 5, 6].map((d) => made(`n${d}`, d, d === 4 ? "Oolong is best" : "Hi"))], gone: {} }]] });
+	await page.reload();
+	await face(page).click();
+	const panel = chat(page);
+	await expect(panel.locator(".orbit-chat__day")).toHaveText(["Yesterday", "Today"]);
+	await expect(panel.locator(".orbit-chat__mood")).toHaveText("Chat one");
+	await panel.getByRole("button", { name: "Go to the newest message" }).click();
+	await expect(panel.getByRole("button", { name: "Keep as a note" })).toBeInViewport();
+	await expect(panel.getByRole("button", { name: "Go to the newest message" })).toBeHidden();
+	await panel.getByRole("button", { name: "All chats" }).click();
+	expect((await new AxeBuilder({ page }).include("#orbit-chat").analyze()).violations).toEqual([]);
+	await panel.getByRole("searchbox", { name: "Find a chat" }).fill("oolong");
+	await expect(panel.locator(".orbit-chat__row:visible")).toHaveCount(1);
+	await panel.getByRole("searchbox", { name: "Find a chat" }).fill("zzz");
+	await expect(panel.getByText("No chat says that.")).toBeVisible();
 });

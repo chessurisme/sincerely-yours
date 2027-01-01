@@ -84,6 +84,9 @@
 	color: var(--black);
 }
 .orbit-chat__mood {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 	font-size: var(--fs-label);
 	line-height: var(--lh-ui);
 	color: var(--gray);
@@ -104,8 +107,52 @@
 	color: var(--gray);
 }
 
-.orbit-chat__hello .orbit-btn {
+.orbit-chat__starts {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 8px;
 	margin-top: var(--sp-md);
+}
+.orbit-chat__day {
+	text-align: center;
+	font-size: var(--fs-label);
+	color: var(--gray);
+}
+/* An answer is on its way. */
+.orbit-chat__dots {
+	display: flex;
+	gap: 6px;
+	padding: 8px 0;
+}
+.orbit-chat__dots i {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--teal);
+	animation: orbit-dot 1.2s ease-in-out infinite both;
+}
+.orbit-chat__dots i:nth-child(2) {
+	animation-delay: 0.16s;
+}
+.orbit-chat__dots i:nth-child(3) {
+	animation-delay: 0.32s;
+}
+@keyframes orbit-dot {
+	0%,
+	70%,
+	100% {
+		opacity: 0.3;
+	}
+	35% {
+		opacity: 1;
+		translate: 0 -4px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.orbit-chat__dots i {
+		animation: none;
+	}
 }
 
 /* Messages */
@@ -323,6 +370,26 @@
 .orbit-chat .cv-wall .tile {
 	cursor: pointer;
 }
+.orbit-chat .cv-wall .tile[aria-pressed="true"] > .card {
+	box-shadow: 0 0 0 3px var(--teal);
+}
+.orbit-chat .cv-wall .tile[aria-pressed="true"]::after {
+	content: "✓";
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	display: grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	background: var(--teal-fill);
+	color: #fff;
+	font: 600 14px / 1 var(--f-sans, sans-serif);
+}
+.orbit-chat__list .orbit-chat__find {
+	padding: 0 0 var(--sp-sm);
+}
 .orbit-chat__card {
 	flex: 1;
 	min-height: 0;
@@ -349,7 +416,24 @@
 }
 
 /* The box */
+.orbit-chat__jump {
+	position: absolute;
+	top: -52px;
+	left: calc(50% - 20px);
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+	background: var(--cream);
+	color: var(--ink);
+	box-shadow: inset 0 0 0 1px var(--line), 0 4px 14px rgb(0 0 0 / 0.14);
+}
+.orbit-chat__jump .icon {
+	rotate: 180deg;
+}
 .orbit-chat__box {
+	position: relative;
 	flex: none;
 	padding: var(--sp-xs) var(--sp-sm) var(--sp-sm);
 	border-top: 1px solid var(--line);
@@ -397,6 +481,20 @@
 	background: var(--teal-fill);
 	color: #fff;
 	transition: opacity 0.2s ease;
+}
+/* Stop, while an answer is coming. */
+.orbit-chat__stop {
+	display: none;
+	width: 14px;
+	height: 14px;
+	border-radius: 3px;
+	background: currentColor;
+}
+.is-stop .orbit-chat__stop {
+	display: block;
+}
+.is-stop .icon {
+	display: none;
 }
 .orbit-chat__send:disabled {
 	opacity: 0.35;
