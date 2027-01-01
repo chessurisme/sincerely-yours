@@ -50,7 +50,8 @@ export async function readyOffers(offers) {
 	const out = [];
 	for (const o of offers) {
 		if (o.do === "write" && !writable(noteOf(o.cards[0]))) continue;
-		if (o.do === "find" || o.do === "gather") {
+		if (o.found) out.push(o); // found already, by Orbit itself (models/orbit-alone.js)
+		else if (o.do === "find" || o.do === "gather") {
 			const may = state.notes.filter(mayAsk);
 			out.push({ ...o, found: findCards(o.words, (words) => searchNotes(may, words), o.do === "gather" ? MAX_GATHER : MAX_FOUND).map((n) => n.id) });
 		} else if (o.do === "lost") out.push(await lostOffer(o));

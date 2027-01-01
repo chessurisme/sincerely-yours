@@ -1,6 +1,6 @@
 # Orbit, the helper
 
-A little Saturn that answers questions about a person's cards, finds them, and makes or changes them after a yes. It uses Google's Gemini, by way of the app's own server.
+A little Saturn that answers questions about a person's cards, finds them, and makes or changes them after a yes. Plain asks it answers by itself, on the device; the rest goes to Google's Gemini, by way of the app's own server.
 
 ## Where it is
 
@@ -50,6 +50,19 @@ A little Saturn that answers questions about a person's cards, finds them, and m
 - **Bring back on a day.** The box has Other day, which opens the app's own calendar. A box left until its day went by only offers a new day.
 - To add one: a kind in `KINDS`, a box in `pieces.js: ACT`, what it does in `offers.js: DO`, and a line in the AI's instructions (`api/_chat.js`).
 
+## What it answers by itself (`models/orbit-ask.js`, `models/orbit-alone.js`)
+
+Every message is read on the device first. One the app can answer with what it has asks no AI: nothing is sent, no message is used up, and it works offline, signed out and while Orbit rests.
+
+- **What it knows:** find and count cards (by words, tag, kind, day), lost cards, cards close to one, an Index from a search, and with a card in the chat: pin, tag, rename, put in an Index, bring back, delete, add words, its summary, the boxes left to tick, the words in its picture. "New note: …" saves those words as typed. Also hello, thanks and "what can you do".
+- **It only takes what it is sure of.** `readAsk` matches whole sentences, and a word that asks for thinking ("best", "compare", "something shorter") gives null, which is the AI's. So does "this" when the chat has more than one card it could mean, and a message after a question of the AI's.
+- **Found nothing, or only by forgiving the spelling** (`sure: false`): the AI is asked, since it may know other words. When it can't be asked, what was found here is shown.
+- A summary and a picture's words are what the AI wrote on the card before. A card that has none goes to the AI.
+- The same boxes and the same rule as the AI's: every change waits for its button, and private and blocked cards are never found.
+- Its answers say "Answered on this device" (`alone` on the message), and the newest has Ask the AI instead, which sends the same question on (`chat.js: askAgain`).
+- While it rests the box still sends; what takes the AI goes back in the box with the time it wakes.
+- To teach it an ask: a sentence in `readAsk`, its answer in `answerAlone`, and in `tests/orbit-alone.test.js` both what it takes and a close one it must not.
+
 ## What it does without a message (`models/orbit-homes.js`, `models/orbit-week.js`)
 
 These run on the device: nothing is sent, no message is used up, and they work while Orbit rests.
@@ -67,6 +80,7 @@ These run on the device: nothing is sent, no message is used up, and they work w
 
 ## What goes to Google
 
+- Nothing for what it answers by itself, though those messages go along with the next question like any other.
 - Only what was typed, the cards picked and the notes, never a private card or one blocked from the AI. A card made private later stays home from then on (`mayAsk`, asked again at each send).
 - The person must be signed in with Google and past the age check (`services/ai-gate.js`).
 - 100 messages every two hours for each person, counted on the server by the clock (from midnight UTC, so on even hours in the Philippines). Then Orbit rests until the count starts again, kept on the device as `orbitRest`.
@@ -75,4 +89,4 @@ These run on the device: nothing is sent, no message is used up, and they work w
 - Off in the EU area, the UK and Switzerland: Google allows only paid Gemini there. Once the key is a paid one, set `GEMINI_PAID` to `1` in Vercel.
 - Each question shows in Sent to AI, with the names of its cards.
 
-Files: `models/orbit.js`, `models/orbit-on.js`, `models/orbit-homes.js`, `models/orbit-week.js`, `models/orbit-pace.js`, `api/_chat.js`, `services/orbit.js`, `controllers/orbit/mood.js`, `controllers/settings/orbit.js`, `views/settings/orbit.js`, `styles/components/orbit-chat.css`, `styles/components/orbit-pieces.css`, `styles/components/orbit-face.css`, `styles/pages/orbit.css`; tests `tests/orbit.test.js`, `tests/orbit-server.test.js`, `tests/orbit-answer.test.js`, `tests/e2e/orbit.spec.js`
+Files: `models/orbit.js`, `models/orbit-on.js`, `models/orbit-ask.js`, `models/orbit-alone.js`, `models/orbit-homes.js`, `models/orbit-week.js`, `models/orbit-pace.js`, `api/_chat.js`, `services/orbit.js`, `controllers/orbit/mood.js`, `controllers/settings/orbit.js`, `views/settings/orbit.js`, `styles/components/orbit-chat.css`, `styles/components/orbit-pieces.css`, `styles/components/orbit-face.css`, `styles/pages/orbit.css`; tests `tests/orbit.test.js`, `tests/orbit-server.test.js`, `tests/orbit-answer.test.js`, `tests/orbit-alone.test.js`, `tests/e2e/orbit.spec.js`

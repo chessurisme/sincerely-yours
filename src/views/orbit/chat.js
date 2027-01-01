@@ -13,7 +13,7 @@ import { clockTime } from "../../utils/format.js";
 import { tileEl } from "../cards/card.js";
 import { reduceMotion } from "../media-queries.js";
 import { arrive } from "./arrive.js";
-import { answerEl, button, el, icon, keepEl, offerEl, repliesEl, weekEl } from "./pieces.js";
+import { aloneEl, answerEl, button, el, icon, keepEl, offerEl, repliesEl, weekEl } from "./pieces.js";
 
 /** The frame, hidden until it is opened. */
 export function buildChat() {
@@ -117,7 +117,8 @@ function turnEl(t, { fresh = false, titles = [], last = false, list } = {}) {
 	if (t.text) row.append(t.who === "me" ? el("p", "orbit-chat__said", t.text) : answerEl(t.text, { titles }));
 	for (const o of t.offers || []) row.append(offerEl(o, list(o)));
 	// A box under it is its own thing to keep, and a question of Orbit's is not an answer.
-	if (t.who === "orbit" && !t.offers?.length && !t.replies?.length) row.append(keepEl(t));
+	if (t.alone === "yes") row.append(aloneEl(t, last));
+	else if (t.who === "orbit" && !t.alone && !t.offers?.length && !t.replies?.length) row.append(keepEl(t));
 	if (last && t.replies?.length) row.append(repliesEl(t.replies));
 	if (fresh && !reduceMotion.matches) arrive(row);
 	return row;

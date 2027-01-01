@@ -38,7 +38,7 @@ function cleanTurn(t) {
 	const cards = who === "me" ? ids(t.cards) : [];
 	const offers = who === "orbit" ? cleanOffers(t.offers) : [];
 	const replies = who === "orbit" ? cleanReplies(t.replies) : [];
-	return text || cards.length ? { id: t.id, who, text, at: t.at, ...(cards.length ? { cards } : {}), ...(offers.length ? { offers } : {}), ...(replies.length ? { replies } : {}), ...(who === "orbit" && typeof t.kept === "string" && t.kept ? { kept: t.kept } : {}) } : null;
+	return text || cards.length ? { id: t.id, who, text, at: t.at, ...(cards.length ? { cards } : {}), ...(offers.length ? { offers } : {}), ...(replies.length ? { replies } : {}), ...(who === "orbit" && (t.alone === "yes" || t.alone === "talk") ? { alone: t.alone } : {}), ...(who === "orbit" && typeof t.kept === "string" && t.kept ? { kept: t.kept } : {}) } : null;
 }
 
 function cleanChat(c) {
