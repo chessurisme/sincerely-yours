@@ -38,8 +38,9 @@ async function open(page, { answer = {}, hash = "#/cards", on = true } = {}) {
 	await expect(page.getByRole("textbox", { name: "Quick Note" })).toBeEditable();
 	await settings(page, { settings: [["ageCheck", "ok"], ...(on ? [["orbit", { on }]] : [])], notes: CARDS });
 	await page.evaluate(() => localStorage.setItem("gd_refresh", "test"));
+	// By way of a blank page: the app still open doesn't know these cards, and would leave a card's address for Home.
+	await page.goto("http://localhost:8081/__test/blank");
 	await page.goto(`http://localhost:8081/${hash}`);
-	await page.reload();
 	return asked;
 }
 

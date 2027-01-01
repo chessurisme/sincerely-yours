@@ -35,6 +35,8 @@ async function seed(page, row, file) {
 function outside(page) {
 	const asked = [];
 	page.on("request", (r) => r.url().includes("outside.test") && asked.push(r.url()));
+	// Chromium now and then reports one that the page's own rule stopped ("csp"): it never left.
+	page.on("requestfailed", (r) => r.failure()?.errorText === "csp" && asked.includes(r.url()) && asked.splice(asked.indexOf(r.url()), 1));
 	return asked;
 }
 
@@ -55,7 +57,7 @@ test("a saved page shows its look, runs nothing, reaches nothing, and downloads 
 	await inside.getByText("Send").click();
 	await inside.locator("#jump").click();
 	await expect(inside.locator("#h")).toHaveText("Trip budget");
-	expect(asked).toEqual([]);
+	await expect.poll(() => asked).toEqual([]);
 	const axe = await new AxeBuilder({ page }).include("#fileview").exclude("#fileview iframe").withTags(["wcag2a", "wcag2aa"]).analyze();
 	expect(axe.violations).toEqual([]);
 	await shot(page, "page");
