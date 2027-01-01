@@ -31,6 +31,8 @@ const IS = {
 	unboxed: ["In no Index", "i-list-tree"],
 	main: ["No nested cards", "i-eye-off"],
 	nested: ["Nested cards", "i-corner-down-right"],
+	lost: ["Lost cards", "i-orbit"],
+	lonely: ["Lost cards", "i-orbit"],
 };
 
 const HAS = {

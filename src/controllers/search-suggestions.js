@@ -89,7 +89,7 @@ function moodChips(mode, q) {
 // What can follow each finer filter (models/search.js: parseQuery).
 const WHENS = ["today", "yesterday", "this-week", "last-week", "this-month", "last-month", "this-year", "last-year"];
 const COLOR_DOT = { red: "#d0453f", orange: "#e8842c", yellow: "#e0b400", green: "#4f9d69", teal: "#2a9d8f", blue: "#3f78c8", purple: "#7a5cc4", pink: "#d86a9c", brown: "#8a5a3c", black: "#161616", white: "#f4f4f0", gray: "#8c8c8c" };
-const IS_WORDS = [["done", "Done"], ["unread", "Not done yet"], ["pinned", "Pinned"], ["link", "Links"], ["mine", "Written by you"], ["untagged", "No tags"], ["unlisted", "In no Index"], ["main", "No nested cards"]];
+const IS_WORDS = [["done", "Done"], ["unread", "Not done yet"], ["pinned", "Pinned"], ["link", "Links"], ["mine", "Written by you"], ["untagged", "No tags"], ["unlisted", "In no Index"], ["main", "No nested cards"], ["lost", "Lost cards"]];
 const FORMATS = ["pdf", "jpg", "png", "gif", "mp3", "mp4"];
 const HAS_WORDS = ["comment", "highlight", "note", "bookmark", "file", "pin"];
 const dashed = (name) => name.toLowerCase().replace(/\s+/g, "-");

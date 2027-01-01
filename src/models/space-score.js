@@ -248,6 +248,32 @@ export function neighborsOf(a, cards, importance, { mix = SPACE_WEIGHTS, picture
 	return topEntries(found);
 }
 
+const SURPRISE_DAYS = 180; // saved this far apart is far in time
+const SURPRISE_IDEA = 50; // at least this alike in what they're about (0-100)
+
+/**
+ * Cards close in idea but far in time, or of another kind, that nothing else joins
+ * (no shared tag or Index, no link): the finds a list of the closest cards never
+ * reaches. `skip`: short IDs already shown. Best first.
+ */
+export function surprisesOf(a, cards, importance, { skip = [], count = 3 } = {}) {
+	if (!a?.t) return [];
+	const shown = new Set(skip);
+	const found = [];
+	for (const b of cards) {
+		if (b === a || b.id === a.id || !b.t || b.gone || shown.has(b.id)) continue;
+		const days = Math.abs(a.day - b.day);
+		const far = days >= SURPRISE_DAYS;
+		if (!far && (!a.kind || !b.kind || a.kind === b.kind)) continue;
+		const idea = meaningScore(cosine(a.t, b.t)) * 100;
+		if (idea < SURPRISE_IDEA) continue;
+		const e = entry(b.id, threadParts(a, b, importance));
+		if (e.parts[3] > 0 || e.parts[4] > 0 || e.parts[5] > 0) continue;
+		found.push({ e, rank: idea + (far ? 10 + Math.min(20, days / 100) : 0) + (a.kind !== b.kind ? 10 : 0) });
+	}
+	return found.sort((x, y) => y.rank - x.rank || (x.e.to < y.e.to ? -1 : 1)).slice(0, count).map((f) => f.e);
+}
+
 /** Why this entry is on the list: thread names, strongest first. */
 export const entryWhy = (e, weights) => whyOf(bytesToParts(e.parts), weights);
 

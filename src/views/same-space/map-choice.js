@@ -4,9 +4,7 @@ import { gsap } from "gsap";
 import { cardEmotions } from "../../models/feelings.js";
 import { shortName } from "../../models/on-this-day.js";
 import { rowFor } from "../../models/space-cache.js";
-import { MOOD_PHRASES, sharedMood } from "../../models/space-mood.js";
-import { entryWhy } from "../../models/space-score.js";
-import { cardMoodCues } from "../../models/space.js";
+import { whyWords } from "../../models/space-why.js";
 
 /** Why a card is on the map, in a few words. */
 function whyHere(n, { connected, middle, mix }, whole) {
@@ -16,11 +14,7 @@ function whyHere(n, { connected, middle, mix }, whole) {
 		const joined = `Joined to ${count} ${count === 1 ? "card" : "cards"}`;
 		return feelings.length ? `Feels ${feelings.join(", ")} · ${joined}` : joined;
 	}
-	const words = { meaning: "Similar ideas", look: "Similar look & feel", color: "Shared colors", tags: "Shared tags", box: "Kept together", links: "Linked cards", time: "Saved around the same time" };
-	const cues = sharedMood(cardMoodCues(middle), cardMoodCues(n.note));
-	words.mood = cues.length ? MOOD_PHRASES[cues[0]] || `Shared feeling: ${cues[0]}` : "Similar atmosphere";
-	const reasons = n.e?.parts ? entryWhy(n.e, mix).map((key) => words[key]) : [];
-	return reasons.length ? reasons.join(" · ") : n.e ? "Related to the card you started from" : "The card you started from";
+	return n.e ? whyWords(n.e, middle, n.note, mix) : "The card you started from";
 }
 
 export function mapChoice(el, data, drawing, camera, motion, { whole, still, animations }) {

@@ -10,6 +10,7 @@ import { sitsOnCard } from "../../models/child-cards.js";
 import { state } from "../../models/state.js";
 import { resort } from "../../models/space-score.js";
 import { isPictureCard } from "../../models/space.js";
+import { isPrivate } from "../../models/private-cards.js";
 import { cardEmotions } from "../../models/feelings.js";
 import { pairScores, relatedEntries } from "../../services/space/index.js";
 import { LEANS, spaceView } from "../thread/space.js";
@@ -20,9 +21,10 @@ const NEAR_LINE = 0.55; // two neighbours this close get a line between them
 export const SMALL = 0.6;
 
 // A note sitting on a card stays on its card: the map leaves it out (models/child-cards.js).
-const onMap = (sid) => {
+// A private one stays out too, unless the map is its own.
+const onMap = (sid, secret = false) => {
 	const n = noteByShort(sid);
-	return n && !sitsOnCard(state.notes, n) ? n : null;
+	return n && !sitsOnCard(state.notes, n) && (secret || !isPrivate(n)) ? n : null;
 };
 
 /** Each star's threads (`connected`), its weight and size from how many it has, and its feelings. */
@@ -56,7 +58,7 @@ export async function constellationOf({ id, images }) {
 	const type = searchType();
 	let list = resort((images ? row.images : row.all) || [], mix);
 	try { const full = await relatedEntries(id, { mix, picturesOnly: images, types: type ? [type] : null }); if (Array.isArray(full)) list = full; } catch (_) { /* the saved list still works */ }
-	list = list.filter((e) => e.s >= SPACE_MATCH_MIN && e.to !== id && onMap(e.to) && (!images || isPictureCard(noteByShort(e.to))) && (!type || cardType(noteByShort(e.to)) === type)).slice(0, SPACE_SHOWN);
+	list = list.filter((e) => e.s >= SPACE_MATCH_MIN && e.to !== id && onMap(e.to, isPrivate(middle)) && (!images || isPictureCard(noteByShort(e.to))) && (!type || cardType(noteByShort(e.to)) === type)).slice(0, SPACE_SHOWN);
 	const ids = list.map((e) => e.to);
 	let pairs = null;
 	try {
