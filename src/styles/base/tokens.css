@@ -43,7 +43,7 @@
 	--r-pill: 50px;
 
 	/* type */
-	--f-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif; /* titles: one weight, always 400 */
+	--f-serif: "Domine", "Iowan Old Style", Georgia, serif; /* titles: 400 to 700, no italic */
 	--f-sans: "Work Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 	--f-book: "Noto Serif", "Iowan Old Style", Georgia, serif; /* long reads: articles, transcripts, lyrics */
 	--f-num: "Roboto Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace; /* numbers in smart tables */
@@ -78,10 +78,10 @@
 	--lh-body: var(--lk-wholestep);
 	--lh-ui: var(--lk-halfstep); /* one-line labels, captions, buttons */
 
-	/* Tracking: large type is pulled in a little (Instrument Serif is narrow already), small caps are opened up. */
-	--ls-display: -0.01em;
-	--ls-title: -0.008em;
-	--ls-heading: 0em;
+	/* Tracking: large type is pulled in, small caps are opened up. */
+	--ls-display: -0.022em;
+	--ls-title: -0.02em;
+	--ls-heading: -0.014em;
 	--ls-body: -0.011em;
 	--ls-caps: 0.1em;
 

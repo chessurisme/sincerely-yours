@@ -50,7 +50,7 @@
 	color: var(--cream);
 	border: 2px solid var(--cream-light);
 	box-shadow: 0 0 0 2px var(--orange-50);
-	font: italic 400 20px/1 var(--f-serif);
+	font: italic 700 20px/1 var(--f-serif);
 }
 .avatar__img {
 	position: absolute;

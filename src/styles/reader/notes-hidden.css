@@ -16,7 +16,7 @@
 .reader__title {
 	margin: 0 0 var(--sp-lg);
 	text-align: center;
-	font: 400 var(--fs-title2) / var(--lh-title) var(--f-serif);
+	font: 600 var(--fs-title2) / var(--lh-title) var(--f-serif);
 	letter-spacing: var(--ls-title);
 	color: var(--black);
 	text-wrap: balance;

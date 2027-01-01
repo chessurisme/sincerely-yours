@@ -4,7 +4,7 @@
 .rows-group__title {
 	margin: var(--sp-xl) 0 var(--sp-xs);
 	padding: 0 var(--sp-2xs);
-	font: 400 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	font: 600 var(--fs-title3) / var(--lh-title) var(--f-serif);
 	letter-spacing: var(--ls-heading);
 	color: var(--black);
 }

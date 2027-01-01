@@ -266,7 +266,7 @@
    gets a small title, so the thing itself has the room. */
 .reader--small-title .reader__title {
 	margin-bottom: var(--sp-md);
-	font: 400 var(--fs-heading) / var(--lh-title) var(--f-serif);
+	font: 600 var(--fs-heading) / var(--lh-title) var(--f-serif);
 	letter-spacing: 0;
 }
 
