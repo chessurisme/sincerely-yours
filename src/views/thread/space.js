@@ -19,7 +19,10 @@ let hasModel = () => false;
 let requestLens = () => Promise.resolve(null);
 export function onVibeSearch(request, ready) { requestVibe = request; hasModel = ready; }
 export function onLensSearch(request) { requestLens = request; }
-export function setVibeResult(words, result) { vibes.set(words, result); }
+export function setVibeResult(words, result) {
+	const old = vibes.get(words);
+	vibes.set(words, { got: result === "failed" && Array.isArray(old?.got) ? old.got : result, run: old ? old.run : lensRun });
+}
 
 // The vibe dial: which threads count most. "mix" is SPACE_WEIGHTS as they are.
 export const LEANS = {
@@ -34,8 +37,12 @@ export const LEAN_LABEL = { mix: "Mix", meaning: "Meaning", look: "Look", color:
 // What the screen is set to, for this visit: the dial, and the cards hopped through.
 export const spaceView = { lean: "mix" };
 
-const vibes = new Map(); // words -> entries | "pending" | "failed"
-const lenses = new Map(); // card/lens -> entries; the cached shortlist shows while the worker searches
+// Answers are kept with the run they were asked in. When cards change, the run
+// moves on and each is asked for again, but the old answer shows until the new one
+// comes: going back to the saved shortlist in between shuffled the cards twice.
+const vibes = new Map(); // words -> { got: entries | "pending" | "failed", run }
+const lenses = new Map(); // card/lens -> { got: entries | null, run }; the cached shortlist shows while the worker first searches
+const LENSES_KEPT = 30;
 let lensRun = 0;
 let moodVersion = -1;
 
@@ -47,18 +54,19 @@ let moodVersion = -1;
  * `redraw` is called when an answer that was pending comes in.
  */
 export function spaceResults(q, redraw) {
-	if (moodVersion !== feelingsVersion()) { lenses.clear(); lensRun++; moodVersion = feelingsVersion(); }
+	if (moodVersion !== feelingsVersion()) { lensRun++; moodVersion = feelingsVersion(); }
 	const sp = parseSpace(q);
 	if (!sp) return null;
 	const rest = withoutSpace(q);
 	const keep = (notes) => (rest ? searchNotes(notes, rest) : notes);
 	if (sp.words) {
 		if (!hasModel()) return { sp, notes: [], start: null, status: "nomodel" };
-		const got = vibes.get(sp.words);
-		if (!got) {
-			vibes.set(sp.words, "pending");
+		const known = vibes.get(sp.words);
+		if (!known || known.run !== lensRun) {
+			vibes.set(sp.words, { got: Array.isArray(known?.got) ? known.got : "pending", run: lensRun });
 			requestVibe(sp.words, redraw);
 		}
+		const { got } = vibes.get(sp.words);
 		if (!Array.isArray(got)) return { sp, notes: [], start: null, status: got === "failed" ? "empty" : "pending" };
 		const notes = keep(got.map((e) => noteByShort(e.to)).filter(Boolean)).slice(0, SPACE_SHOWN);
 		return { sp, notes, start: null, status: notes.length ? "ok" : "empty" };
@@ -73,15 +81,18 @@ export function spaceResults(q, redraw) {
 		list = resort(list, weights);
 		const type = searchType();
 		const key = `${sp.id}:${images}:${spaceView.lean}:${type}`;
-		if (!lenses.has(key)) {
+		if (lenses.get(key)?.run !== lensRun) {
 			const run = lensRun;
-			lenses.set(key, null);
+			const old = lenses.get(key)?.got || null;
+			lenses.delete(key); // put back last: the first ones are the oldest
+			lenses.set(key, { got: old, run });
+			if (lenses.size > LENSES_KEPT) lenses.delete(lenses.keys().next().value);
 			requestLens(sp.id, { mix: weights, picturesOnly: images, types: type ? [type] : null })
-				.then((entries) => { if (run === lensRun) lenses.set(key, entries); })
+				.then((entries) => { if (run === lensRun) lenses.set(key, { got: entries || old, run }); })
 				.catch(noted("The closest cards could not be looked up", { part: "Same Space" }))
 				.finally(() => { if (run === lensRun) redraw(); });
 		}
-		const full = lenses.get(key);
+		const full = lenses.get(key).got;
 		if (Array.isArray(full)) list = full;
 	}
 	const notes = [];
@@ -97,10 +108,8 @@ export function spaceResults(q, redraw) {
 	return { sp, notes: shown, start, status: near.length ? "ok" : "empty", images };
 }
 
-/** Forgets the AI's answers for words (the cards changed). */
+/** Asks for every answer again when it is next shown (the cards changed). */
 export function forgetVibes() {
-	vibes.clear();
-	lenses.clear();
 	lensRun++;
 }
 
