@@ -19,6 +19,9 @@ let busy = false;
 export async function checkIndexes() {
 	if (busy || !state.ready) return 0;
 	busy = true;
+	// Taken before the pass, not after: another tab's change can land while it saves, and
+	// put older Indexes back. Noted after, that would count as seen and never be looked at.
+	const before = { notes: state.notes, boxes: state.boxes, indexes: state.indexes };
 	try {
 		// Boxes live in the Index now: any box not merged yet becomes an Index.
 		const merged = await mergeShelves();
@@ -33,7 +36,7 @@ export async function checkIndexes() {
 			markDirty({ now: true });
 			window.dispatchEvent(new CustomEvent("sy-indexes-changed", { detail: { added } }));
 		}
-		seen = { notes: state.notes, boxes: state.boxes, indexes: state.indexes };
+		seen = before;
 		return added;
 	} finally {
 		busy = false;

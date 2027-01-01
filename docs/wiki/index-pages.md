@@ -38,7 +38,7 @@ Files: `models/index-rules.js` (tested), `models/indexes.js`, `models/index-shar
 | `index-create.js`, `index-ideas.js` | Making an Index, and the ideas for one |
 | `index-pick.js` | The sheets to pick cards or Indexes from |
 | `index-drag.js` | Moving entries by hand |
-| `index-watch.js` | The Smart Indexer and the ideas, kept up to date |
+| `index-watch.js` | The Smart Indexer and the ideas, kept up to date. A change that lands during a pass, as from another tab, gets a pass of its own |
 | `index-parts.js` | Small pieces they share, and `redraw` |
 
 A sheet or menu calls `redraw` (or `changed`, after saving) in `index-parts.js`; `indexes.js` tells it how with `onRedraw`, so none of them imports the page back.
