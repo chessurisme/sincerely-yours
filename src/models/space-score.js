@@ -75,7 +75,15 @@ const labDistance = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 /** How alike two sets of Lab colors are: each color's nearest in the other set, both ways. */
 export function colorScore(a, b) {
 	if (!a || !b || !a.length || !b.length) return NONE;
-	const near = (from, to) => from.reduce((sum, c) => sum + Math.min(...to.map((d) => labDistance(c, d))), 0) / from.length;
+	const near = (from, to) => {
+		let sum = 0;
+		for (const c of from) {
+			let best = Infinity;
+			for (const d of to) best = Math.min(best, labDistance(c, d));
+			sum += best;
+		}
+		return sum / from.length;
+	};
 	return clamp01(1 - (near(a, b) + near(b, a)) / 2 / 40);
 }
 
@@ -94,6 +102,8 @@ export function tagWeights(cards) {
 /** Shared tags over all the tags of the two, each counted by its rarity. */
 export function tagScore(a, b, weights) {
 	if (!a || !b || !a.length || !b.length) return 0;
+	// Most pairs share none: nothing to weigh.
+	if (!a.some((t) => b.includes(t))) return 0;
 	const all = new Set([...a, ...b]);
 	let shared = 0;
 	let union = 0;

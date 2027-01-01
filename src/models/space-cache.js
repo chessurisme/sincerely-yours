@@ -2,7 +2,7 @@
 // memory once read. Opening Same Space is a lookup here, never a search. A row's
 // fields: docs/wiki/data-formats.md.
 import { report } from "./problems.js";
-import { SPACE_KEPT, SPACE_SHOWN } from "../config/constants.js";
+import { SPACE_KEPT, SPACE_MATCH_MIN, SPACE_SHOWN } from "../config/constants.js";
 import { db } from "./db.js";
 import { shortId } from "./note-links.js";
 import { insertEntry, removeEntry } from "./space-score.js";
@@ -106,6 +106,9 @@ function addBack(to, from) {
 	back.get(to).add(from);
 }
 
+/** The cards whose lists hold (or held) card `id`. */
+export const holdersOf = (id) => [...(backIndex().get(id) || [])];
+
 /** Sets a card's lists, as just worked out. */
 export function setLists(id, { all, images }, { v, at = new Date().toISOString() } = {}) {
 	const old = rows.get(id);
@@ -119,12 +122,12 @@ export function setLists(id, { all, images }, { v, at = new Date().toISOString()
 	changed([id]);
 }
 
-/** Puts `e` on card `id`'s list (`images` for its pictures list) when it's close enough. */
+/** Puts `e` on card `id`'s list (`images` for its pictures list) when it's close enough; takes it off when it no longer is. */
 export function offerEntry(id, e, { images = false } = {}) {
 	const row = rows.get(id);
 	if (!row) return false;
 	const key = images ? "images" : "all";
-	const next = insertEntry(row[key] || [], e, SPACE_KEPT);
+	const next = e.s < SPACE_MATCH_MIN ? removeEntry(row[key] || [], e.to) : insertEntry(row[key] || [], e, SPACE_KEPT);
 	if (!next) return false;
 	rows.set(id, { ...row, [key]: next });
 	addBack(e.to, id);
