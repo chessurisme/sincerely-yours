@@ -1,6 +1,6 @@
 // Settings > AI: downloading Same Space's model (with its bar, Cancel, and
 // going on when the connection comes back), Wi-Fi only, Lost star, Nebulas,
-// Rebuild and Delete the model.
+// Rebuild and Delete Same Space model. Whisper is in ./whisper.js.
 import { initAiHistory } from "./ai-history.js";
 import { initFeelings, paintFeelings } from "./feelings.js";
 import { cleanIndexName, MAX_INDEX_NAME } from "../../models/index-rules.js";
@@ -8,6 +8,7 @@ import { createIndex, freeIndexName } from "../../models/indexes.js";
 import { nebulas, nebulaTitle } from "../../models/space-groups.js";
 import { cacheSize } from "../../models/space-cache.js";
 import { isPictureCard, spaceReady } from "../../models/space.js";
+import { noted } from "../../models/problems.js";
 import { shortName } from "../../models/on-this-day.js";
 import { notesMatching } from "../../models/search.js";
 import { state } from "../../models/state.js";
@@ -56,8 +57,8 @@ export function renderAi() {
 	});
 }
 
-/** Asks before using mobile data, when Wi-Fi only is on. Resolves true to go ahead. */
-function networkOk() {
+/** Asks before using mobile data for a model of `mb` MB, when Wi-Fi only is on. Resolves true to go ahead. */
+function networkOk(mb = expectedMB(wantPicture())) {
 	return new Promise((resolve) => {
 		const mobile = onMobileData();
 		const askAnyway = (title, text) =>
@@ -78,10 +79,10 @@ function networkOk() {
 				onDismiss: () => resolve(false),
 			});
 		if (!spaceSettings.wifiOnly || mobile === false) return resolve(true);
-		if (mobile === true) return askAnyway("You're on mobile data", `The model is about ${expectedMB(wantPicture())} MB. Download it on mobile data anyway?`);
+		if (mobile === true) return askAnyway("You're on mobile data", `The model is about ${mb} MB. Download it on mobile data anyway?`);
 		// The browser can't tell Wi-Fi from mobile data: asked once.
 		if (spaceSettings.dataOk) return resolve(true);
-		askAnyway("Are you on Wi-Fi?", `This browser can't tell Wi-Fi from mobile data. The model is about ${expectedMB(wantPicture())} MB, downloaded once.`);
+		askAnyway("Are you on Wi-Fi?", `This browser can't tell Wi-Fi from mobile data. The model is about ${mb} MB, downloaded once.`);
 	});
 }
 
@@ -151,7 +152,7 @@ function confirmDelete() {
 	go.addEventListener("click", run);
 	box.querySelector("[data-delete-cancel]").addEventListener("click", () => hideSheet());
 	showSheet({
-		title: "Delete the model?",
+		title: "Delete the Same Space model?",
 		text: "This frees its space on this device. Same Space stops until you download the model again. Your cards stay as they are.",
 		tone: "danger",
 		content: box,
@@ -317,6 +318,7 @@ export async function paintSpaceUsage() {
 
 /** Settings > AI was opened. */
 export function openAi() {
+	import("./whisper.js").then((m) => m.openWhisper(networkOk)).catch(noted("The Whisper settings could not be opened", { part: "Settings" }));
 	measure();
 	renderAi();
 }

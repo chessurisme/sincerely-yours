@@ -1464,7 +1464,7 @@
 				<div id="orbit-page"></div>
 			</section>
 
-			<!-- Settings > AI: Same Space's model, downloaded and run on this device (controllers/settings/ai.js). -->
+			<!-- Settings > AI: Same Space's model (controllers/settings/ai.js) and Whisper (controllers/settings/whisper.js), downloaded and run on this device. -->
 			<section class="page" tabindex="-1" data-page="ai" aria-hidden="true">
 				<header class="page__bar">
 					<button class="iconbtn" type="button" data-back aria-label="Back">
@@ -1505,6 +1505,30 @@
 						<span class="usage__fill space-fill" id="space-placing-fill"></span>
 					</div>
 					<p class="usage__legend" id="space-placing-text"></p>
+				</div>
+				<div class="usage space-placing" id="whisper">
+					<div class="usage__head">
+						<svg class="icon icon--16"><use href="#i-mic-vocal" /></svg>
+						<span class="usage__label">Whisper</span>
+						<button class="info-btn" type="button" data-info="whisper" aria-label="About Whisper"><svg class="icon icon--16" aria-hidden="true"><use href="#i-info" /></svg></button>
+						<span class="usage__total" id="whisper-size"></span>
+					</div>
+					<p class="space-model__count" id="whisper-what">Writes down the talking in audio and video you upload, so the AI can sum it up.</p>
+					<div class="space-model__progress" id="whisper-download" hidden>
+						<div class="usage__bar" id="whisper-bar" role="progressbar" aria-label="Downloading Whisper" aria-valuemin="0" aria-valuemax="100">
+							<span class="usage__fill space-fill" id="whisper-fill"></span>
+						</div>
+						<p class="usage__legend" id="whisper-text"></p>
+					</div>
+					<p class="space-model__done" id="whisper-done" hidden>
+						<svg class="icon icon--16" aria-hidden="true"><use href="#i-check" /></svg><span>Downloaded</span>
+					</p>
+					<p class="space-model__error" id="whisper-error" role="status" hidden></p>
+					<div class="space-model__actions">
+						<button class="btn btn--dark space-model__btn" type="button" id="whisper-get">Download</button>
+						<button class="btn btn--outline space-model__btn" type="button" id="whisper-cancel" hidden>Cancel</button>
+						<button class="btn btn--outline space-model__btn" type="button" id="whisper-delete" hidden>Delete Whisper</button>
+					</div>
 				</div>
 				<ul class="rows rows--top-line space-rows">
 					<li>
@@ -1551,10 +1575,10 @@
 					</li>
 					<li class="rows__line">
 						<button class="row row--danger" type="button" id="space-delete-btn">
-							<svg class="icon icon--16"><use href="#i-trash" /></svg><span class="row__label">Delete the model</span
+							<svg class="icon icon--16"><use href="#i-trash" /></svg><span class="row__label">Delete Same Space model</span
 							><span class="row__value" id="space-delete-value"></span>
 						</button>
-						<button class="info-btn" type="button" data-info="delete-model" aria-label="About Delete the model"><svg class="icon icon--16" aria-hidden="true"><use href="#i-info" /></svg></button>
+						<button class="info-btn" type="button" data-info="delete-model" aria-label="About Delete Same Space model"><svg class="icon icon--16" aria-hidden="true"><use href="#i-info" /></svg></button>
 					</li>
 				</ul>
 				<ul class="rows rows--top-line">

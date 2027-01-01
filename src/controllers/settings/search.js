@@ -11,6 +11,7 @@ const SETTINGS = [
 	{ label: "Text size", path: "display/text-size", where: "Display", keys: "font size bigger smaller zoom" },
 	{ label: "Columns and dates", path: "display", where: "Display", keys: "columns layout dates wrap tables blocks" },
 	{ label: "AI · Same Space", path: "ai", where: "AI", keys: "ai model download same space galaxy similar vibes nebulas lost star lost cards rebuild wifi" },
+	{ label: "AI · Whisper", path: "ai", where: "AI", keys: "ai whisper model download delete audio video recording voice speech talking transcript words listen" },
 	{ label: "Sent to AI", path: "ai", where: "AI", keys: "ai history sent gemini google privacy log what was shared summary" },
 	{ label: "Orbit", path: "orbit", where: "Orbit", keys: "orbit chat chatbot helper mascot looks color extra bow flower glasses nerd sunglasses headphones" },
 	{ label: "Biometric credentials", path: "data", where: "Security & Data", keys: "face fingerprint lock security" },

@@ -26,7 +26,12 @@ export function loadEngine(progress) {
 	engine = (async () => {
 		const url = new URL(`${SPACE_ENGINE_PATH}${ENGINE}.wasm`, self.location.origin).href;
 		const cache = await caches.open(cacheName);
-		let res = (await cache.match(url)) || (await caches.match(url));
+		let res = await cache.match(url);
+		if (!res) {
+			// The other AI's copy, copied: deleting one from Settings must leave the other working offline.
+			res = await caches.match(url);
+			if (res) await cache.put(url, res.clone());
+		}
 		if (!res) {
 			const got = await fetch(url);
 			if (!got.ok) throw new Error(`The AI engine didn't load (${got.status})`);

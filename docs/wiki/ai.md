@@ -27,10 +27,11 @@ Send to AI on a card with an audio or video file on it (`models/hearing.js: medi
 - Just before sending, the card is looked at again: locked, made private or deleted meanwhile, nothing goes (`fill-card.js: sumUpMedia`).
 - What Whisper heard is kept in the note's `transcript` (`from: "device"`, `file`), even when Gemini couldn't be asked, so Regenerate doesn't listen again.
 - At most 30 minutes (`MAX_SECONDS`): a phone runs out of memory opening a longer sound. A recording with no talking isn't sent; a video with none goes with its pictures alone.
+- Settings > AI has Whisper's own box: download it ahead of time (it heeds Download on Wi-Fi only), see its size, delete it. Deleting keeps the words already on cards; the next recording asks for the download again.
 - The button shows how far it is ("Listening on this device, 40%"). Leaving the app stops it.
-- Whisper's files are in Cache Storage (`HEAR_CACHE`), apart from Same Space's, so turning that off doesn't remove them. Both workers share `services/ai-engine.js`, and neither is precached (`scripts/check-precache.js`).
+- Whisper's files are in Cache Storage (`HEAR_CACHE`), apart from Same Space's, so deleting one leaves the other (each keeps its own copy of the engine). Both workers share `services/ai-engine.js`, and neither is precached (`scripts/check-precache.js`).
 
-Files: `models/hearing.js` (tested), `services/hear/`, `services/ai-engine.js`, `services/fill-card.js`, `api/summarize.js`
+Files: `models/hearing.js` (tested), `services/hear/`, `services/ai-engine.js`, `services/fill-card.js`, `api/summarize.js`, `controllers/settings/whisper.js`, `views/settings/whisper.js`
 
 ## The Notepad's AI choice
 

@@ -98,6 +98,17 @@ export const HELP = {
 		],
 		tip: "Download it while you're on Wi-Fi.",
 	},
+	whisper: {
+		title: "Whisper",
+		lead: "A small AI that writes down the talking in audio and video files you upload.",
+		points: [
+			"It runs on your device. The file never leaves it.",
+			"When you tap Send to AI on a card with a recording, Gemini gets the words, and a few small pictures from a video. Then it writes the summary.",
+			"It works for files up to 30 minutes. It knows many languages, but it can mishear words.",
+			"It downloads once from Hugging Face. Delete it any time: your cards and summaries stay.",
+		],
+		tip: "Download it while you're on Wi-Fi.",
+	},
 	wifi: {
 		title: "Download on Wi-Fi only",
 		lead: "Waits for Wi-Fi before downloading the model, so it doesn't use your mobile data.",
@@ -131,7 +142,7 @@ export const HELP = {
 		points: ["Use it if Same Space seems off.", "It runs in the background while the app is open. Your cards aren't changed."],
 	},
 	"delete-model": {
-		title: "Delete the model",
+		title: "Delete Same Space model",
 		lead: "Frees the space the Same Space model takes on this device.",
 		points: ["Same Space stops until you download the model again.", "Your cards, Indexes and backup aren't touched."],
 	},

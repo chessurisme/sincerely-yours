@@ -91,7 +91,7 @@ function listed(parts) {
  * the summary on its link card, the AI's tags with its own, a picture's
  * title. (Feelings are kept beside the cards, by services/feelings.js.)
  */
-async function sendToAi(id, { again = false } = {}) {
+async function sendToAi(id, { again = false, whisperYes = false } = {}) {
 	const n = state.notes.find((x) => x.id === id);
 	if (!n || n.aiLocked) return;
 	// A recording is first written down by Whisper on this device. Signing in comes before that wait, and so does a yes to its download.
@@ -116,9 +116,6 @@ async function sendToAi(id, { again = false } = {}) {
 	toast(AI_SAID[status] || AI_SAID.failed);
 }
 
-// Said yes to Whisper's download since the app opened: a download cut short isn't asked about again.
-let whisperYes = false;
-
 /** The first recording sent: Whisper has to come down once, so the person is asked. */
 function askForWhisper(id, again) {
 	showSheet({
@@ -130,8 +127,7 @@ function askForWhisper(id, again) {
 				label: "Download",
 				style: "dark",
 				onClick: () => {
-					whisperYes = true;
-					sendToAi(id, { again });
+					sendToAi(id, { again, whisperYes: true });
 				},
 			},
 		],

@@ -182,11 +182,11 @@ export async function deleteModels() {
 	tell();
 }
 
-/** How much the models take on this device, in bytes (from Cache Storage). */
-export async function modelBytes() {
+/** How much the models take on this device, in bytes (from Cache Storage); Whisper's with its own cache's name. */
+export async function modelBytes(name = SPACE_MODEL_CACHE) {
 	try {
-		if (!(await caches.has(SPACE_MODEL_CACHE))) return 0;
-		const cache = await caches.open(SPACE_MODEL_CACHE);
+		if (!(await caches.has(name))) return 0;
+		const cache = await caches.open(name);
 		let sum = 0;
 		for (const req of await cache.keys()) {
 			const res = await cache.match(req);
