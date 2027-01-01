@@ -39,6 +39,7 @@ export const SPACE_ENGINE_PATH = '/space/ort/'; // the AI engine's files, served
 export const SPACE_WEIGHTS = { meaning: 0.35, look: 0.2, color: 0.12, mood: 0.15, tags: 0.07, box: 0.06, links: 0.03, time: 0.02 };
 export const SPACE_BATCH = 8; // cards per AI batch
 export const SPACE_IDLE_CLOSE_MS = 30 * 1000; // a worker with nothing to do closes after this
+export const SPACE_MATH_CLOSE_MS = 5 * 60 * 1000; // the math worker is small: kept longer, so going from card to card doesn't read every card's numbers again
 export const SPACE_SAVE_WAIT_MS = 3000; // a changed card is placed this long after its last save
 export const SPACE_SYNC_EVERY_MS = 30 * 60 * 1000; // space.json goes to Drive at most this often
 export const SPACE_FILE_NAME = 'sincerely-yours-space.json';

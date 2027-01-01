@@ -2,23 +2,23 @@
 // models' download, and placing cards. controllers/space-indexer.js decides
 // which cards to place and when; this does it.
 //
-// Each worker starts on its first job and closes itself after
-// SPACE_IDLE_CLOSE_MS with nothing to do, so the AI isn't kept in memory.
+// Each worker starts on its first job and closes itself after a while with
+// nothing to do (SPACE_IDLE_CLOSE_MS, so the AI isn't kept in memory; the small
+// math worker stays for SPACE_MATH_CLOSE_MS).
 import { noted, report } from "../../models/problems.js";
-import { SPACE_IDLE_CLOSE_MS, SPACE_IMAGE_MB, SPACE_IMAGE_MODEL, SPACE_MODEL_CACHE, SPACE_TEXT_MB, SPACE_TEXT_MODEL, SPACE_VERSION } from "../../config/constants.js";
+import { SPACE_IDLE_CLOSE_MS, SPACE_IMAGE_MB, SPACE_IMAGE_MODEL, SPACE_MATH_CLOSE_MS, SPACE_MODEL_CACHE, SPACE_TEXT_MB, SPACE_TEXT_MODEL, SPACE_VERSION } from "../../config/constants.js";
 import * as attFiles from "../attachments.js";
 import { db } from "../../models/db.js";
 import { shortId } from "../../models/note-links.js";
-import { cardMoodCues, isPictureCard, lookText, paletteColors, pictureHash, pictureSources, spaceHash, spaceText } from "../../models/space.js";
-import { feelingsVersion } from "../../models/feelings.js";
-import { state } from "../../models/state.js";
-import { cardType } from "../../models/note.js";
-import { offerEntry, setLists, weakest } from "../../models/space-cache.js";
+import { isPictureCard, lookText, paletteColors, pictureHash, pictureSources, spaceHash, spaceText } from "../../models/space.js";
+import { holdersOf, offerEntry, setLists, weakest } from "../../models/space-cache.js";
+import { factsFor } from "./facts.js";
 
 // ---- Workers ---------------------------------------------------------------------
 
-function client(make, onEvent) {
+function client(make, { onEvent, closeAfter = SPACE_IDLE_CLOSE_MS } = {}) {
 	let w = null;
+	let starts = 0;
 	let seq = 0;
 	let idle = 0;
 	const pending = new Map();
@@ -31,6 +31,7 @@ function client(make, onEvent) {
 	};
 	const start = () => {
 		w = make();
+		starts++;
 		w.onmessage = (e) => {
 			const m = e.data || {};
 			if (!m.id) return onEvent && onEvent(m);
@@ -39,7 +40,7 @@ function client(make, onEvent) {
 			pending.delete(m.id);
 			if (m.ok) p.resolve(m.result);
 			else p.reject(new Error(m.error));
-			if (!pending.size) idle = setTimeout(() => stop("idle"), SPACE_IDLE_CLOSE_MS);
+			if (!pending.size) idle = setTimeout(() => stop("idle"), closeAfter);
 		};
 		w.onerror = (e) => {
 			e.preventDefault?.();
@@ -58,14 +59,16 @@ function client(make, onEvent) {
 		},
 		stop,
 		running: () => !!w,
+		/** How many times it has started: a new worker knows nothing the last one was told. */
+		starts: () => starts,
 	};
 }
 
 const ai = client(
 	() => new Worker(new URL("./ai-worker.js", import.meta.url), { type: "module", name: "space-ai" }),
-	(m) => m.op === "progress" && onProgress(m),
+	{ onEvent: (m) => m.op === "progress" && onProgress(m) },
 );
-const math = client(() => new Worker(new URL("./math-worker.js", import.meta.url), { type: "module", name: "space-math" }));
+const math = client(() => new Worker(new URL("./math-worker.js", import.meta.url), { type: "module", name: "space-math" }), { closeAfter: SPACE_MATH_CLOSE_MS });
 
 // ---- The models ------------------------------------------------------------------
 //
@@ -275,43 +278,55 @@ export async function forgetCards(ids) {
 	if (math.running()) await math.call("forget", { ids }).catch(() => {});
 }
 
-/** Sends the math worker what it needs to know about every card besides its numbers. */
-export function sendFacts(list) {
-	return math.call("facts", { list });
+let told = { list: null, start: -1, done: null };
+/**
+ * Tells the math worker what it needs to know about every card besides its
+ * numbers, unless this worker was told already. Asked before every question: a
+ * worker that closed and started again had the numbers but no tags, links,
+ * Indexes or days, and its answers left those connections out.
+ */
+export function sendFacts() {
+	const list = factsFor();
+	if (math.running() && told.list === list && told.start === math.starts()) return told.done;
+	const done = math.call("facts", { list });
+	told = { list, start: math.starts(), done };
+	// Not told after all: the next question tries again.
+	done.catch(() => { if (told.done === done) told = { list: null, start: -1, done: null }; });
+	return done;
 }
+
+/** A question for the math worker, once it knows the cards. */
+const ask = async (op, args) => {
+	await sendFacts();
+	return math.call(op, args);
+};
 
 /**
  * Works out the lists of `ids` and saves them. With `offers`, the cards also
  * go on other cards' lists where they're close enough (a card just placed).
  */
-export async function refreshLists(ids, { offers = true, facts } = {}) {
-	if (facts) await sendFacts(facts);
+export async function refreshLists(ids, { offers = true } = {}) {
 	const thresholds = {};
-	if (offers) for (const f of facts || []) thresholds[f.id] = [weakest(f.id), weakest(f.id, { images: true })];
-	const { lists, offers: earned } = await math.call("refresh", { ids, thresholds, offers });
+	if (offers) for (const f of factsFor()) thresholds[f.id] = [weakest(f.id), weakest(f.id, { images: true })];
+	// The lists these cards are on already hear of a lower score too, not only a better one.
+	const holders = offers ? Object.fromEntries(ids.map((id) => [id, holdersOf(id)])) : {};
+	const { lists, offers: earned } = await ask("refresh", { ids, thresholds, holders, offers });
 	for (const l of lists) setLists(l.id, { all: l.all, images: l.images }, { v: SPACE_VERSION });
 	for (const o of earned) offerEntry(o.id, o.e, { images: o.images });
 	return lists.length;
 }
 
 /** Closeness between each pair of cards (for the constellation map). */
-export const pairScores = (ids, weights) => math.call("pairs", { ids, weights });
+export const pairScores = (ids, weights) => ask("pairs", { ids, weights });
 
 /** A lens's nearest cards across the whole on-device index, without running the AI. */
-let knownNotes = null, knownCount = -1, knownFeelings = -1, descriptors = [];
-export function relatedEntries(from, { mix, picturesOnly = false, types = null } = {}) {
-	if (knownNotes !== state.notes || knownCount !== state.notes.length || knownFeelings !== feelingsVersion()) {
-		knownNotes = state.notes; knownCount = state.notes.length; knownFeelings = feelingsVersion();
-		descriptors = state.notes.map(n => { const kind = cardType(n); return { id: shortId(n), kind, mood: cardMoodCues(n), isPicture: kind === "image" || kind === "gallery" }; });
-	}
-	return math.call("neighbors", { from, mix, picturesOnly, types, descriptors });
-}
+export const relatedEntries = (from, { mix, picturesOnly = false, types = null } = {}) => ask("neighbors", { from, mix, picturesOnly, types });
 
 /** Cards that fit some words: the text model and the picture model both read them. */
 export async function vibeSearch(words, { picturesOnly = false } = {}) {
 	const [meaning] = await ai.call("texts", { texts: [words] });
 	const look = models.picture ? (await ai.call("lookTexts", { texts: [words] }))[0] : null;
-	return math.call("vibe", { meaning, look, picturesOnly });
+	return ask("vibe", { meaning, look, picturesOnly });
 }
 
 export { isPictureCard };

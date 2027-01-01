@@ -4,7 +4,7 @@ Connections between cards, the constellation map and its speed.
 
 ## Opening and the map
 
-- At card 50 a toast says Same Space is open, once no dialog or other toast shows (`controllers/same-space.js: sayOpened`). Same Space's inline bar stays hidden; its See Connections control floats above the cards (`controllers/same-space.js`). Lens controls live in the map. The map and GSAP load on demand (`views/same-space/constellation.js`, its own CSS).
+- At card 50 a toast says Same Space is open, once no dialog or other toast shows (`controllers/same-space.js: sayOpened`). Same Space's inline bar stays hidden; its See Connections control floats above the cards (`controllers/same-space.js`). Lens controls live in the map. The map and GSAP load on demand (`views/same-space/constellation.js`, its own CSS), in a quiet moment once See Connections shows, so the tap only has to open it.
 - The rainbow button on an open card (`views/reader/extras.js: fillSpace`, `styles/components/same-space.css`) has a soft light (white at 22%) that passes over it every few seconds, under its words so they stay readable. Locked (under 50 cards) or with reduced motion there is none.
 - Its spring/repulsion model is `models/constellation.js`, and stops when settled.
 
@@ -49,7 +49,7 @@ A canvas has nothing for Tab to land on, so each star is also a real button in a
 
 ## Choosing connections
 
-- Connect to selects card types through the search's `type:` chip; photos start in Only photos (`+images`). The worker filters kinds before taking its shortlist. `models/space-mood.js` compares saved atmosphere cues; the math worker searches the whole index for each lens. Eight-signal connection entries still accept old seven-signal backups (`models/space-score.js`).
+- Connect to selects card types through the search's `type:` chip; photos start in Only photos (`+images`). The worker filters kinds before taking its shortlist. `models/space-mood.js` compares saved atmosphere cues; the math worker searches the whole index for each lens. The closest cards show from the saved list at once, then the worker's answer takes over (`views/thread/space.js`). When cards change, the old answer stays up until the new one comes: falling back to the saved list in between shuffled the cards twice, and a words search went blank. Eight-signal connection entries still accept old seven-signal backups (`models/space-score.js`).
 - The applied case study and its limits are in `docs/same-space-connections.md`.
 
 ## How close two cards are (`models/space-score.js`)
@@ -84,9 +84,13 @@ Same Space, in the background: places cards with the AI and keeps every card's l
 
 Looking through every card happens on every batch, so it has to be cheap (Dec 2026: with 1,148 cards and 80 MB of pasted pictures it froze the page 0.3 to 0.7 s every few seconds):
 
-- `factsFor` (which card links to which, their tags and Indexes) is worked out once per set of cards, not once per batch.
+- `services/space/facts.js: factsFor` (which card links to which, their tags, Indexes, kind and mood) is worked out once per set of cards, not once per batch.
 - After opening, `readCards` reads the cards a few milliseconds at a time (`utils/breathe.js`), so the look that follows finds it all remembered.
 - One look at a time: a batch waits for the one before it.
+
+The math worker closes after 5 minutes with nothing to do (`SPACE_MATH_CLOSE_MS`; the AI worker after 30 seconds, since it is big). A new one reads the cards' numbers itself but not the facts, so every question goes through `services/space/index.js: ask`, which tells it the facts first when this worker hasn't heard them. Until Jan 2027 it didn't: after 30 quiet seconds, answers left out tags, links, Indexes and dates.
+
+A changed card's new score goes to every list it is already on, lower ones too, and it comes off a list it is no longer close to (`models/space-cache.js: holdersOf`, `offerEntry`).
 
 ## The on-device AI (`services/space/ai-worker.js`)
 
