@@ -8,10 +8,9 @@ import { cardsTyped, mayAsk } from "../../models/orbit-words.js";
 import { idStarts } from "../../models/card-pick.js";
 import { db, uid } from "../../models/db.js";
 import { shortId } from "../../models/note-links.js";
-import { byActivity } from "../../models/note.js";
 import { shortName } from "../../models/on-this-day.js";
 import { noted, report } from "../../models/problems.js";
-import { searchNotes } from "../../models/search.js";
+import { bestFirst, searchNotes } from "../../models/search.js";
 import { state } from "../../models/state.js";
 import { askOrbit } from "../../services/orbit.js";
 import { notify, permissionState } from "../../services/reminders.js";
@@ -24,10 +23,8 @@ import { showSheet, toast } from "../../views/components/sheet.js";
 import { coarsePointer, computer, reduceMotion } from "../../views/media-queries.js";
 import { arriving } from "../../views/orbit/arrive.js";
 import { pokeOrbit, showOrbit } from "../../views/orbit/alive.js";
-import { buildChat, emptyCards, SHOWN, filterList, paintCard, paintFull, paintJump, paintList, paintName, paintPicked, paintQuoting, paintTalk, showPart } from "../../views/orbit/chat.js";
+import { buildChat, emptyCards, SHOWN, filterList, paintFull, paintJump, paintList, paintName, paintPicked, paintQuoting, paintTalk, showPart } from "../../views/orbit/chat.js";
 import { toggleFold } from "../../views/orbit/pieces.js";
-import { renderThread } from "../../views/thread/thread.js";
-import { tickOnCard } from "../card-tick.js";
 import { go, parseHash } from "../route.js";
 import { openSpaceSearch } from "../search.js";
 import { faceNow, onOrbit, orbit, setMood, setUnread } from "./mood.js";
@@ -43,7 +40,7 @@ let pending = null; // the question being answered: { chat, text, cards, about }
 let trouble = null; // why the last one wasn't: { chat, text, signIn }
 let pages = 0; // how many times older messages were asked for in this chat
 let wall = null;
-let seen = ""; // the card being looked at
+let back = null; // where a card was opened from: { hash, chat, top }
 let closedAt = 0;
 let inPage = false; // it fills its own page (#/chat), not a window over the app
 let shelf = ""; // the list shows the "trash" or the "hearts"
@@ -210,7 +207,7 @@ function paintWall() {
 	const list = panel.querySelector(".orbit-chat__wall");
 	wall?.stop();
 	const byId = typed ? state.notes.filter((n) => idStarts(n, typed)) : [];
-	const found = [...new Set([...byId, ...searchNotes(state.notes, typed).sort(byActivity)])].filter(mayAsk);
+	const found = [...new Set([...byId, ...bestFirst(searchNotes(state.notes, typed), typed)])].filter(mayAsk);
 	if (found.length) {
 		const had = new Set(chatCards(chatNow()));
 		wall = cardWall(list, found, { picked: (id) => had.has(id) || draftOf(current).cards.includes(id) });
@@ -258,13 +255,22 @@ async function pickIndex(id) {
 	}
 }
 
-function preview(id) {
-	const n = state.notes.find((x) => x.id === id);
-	if (!n) return;
-	seen = id;
-	paintCard(panel, n);
-	show("see");
-	panel.querySelector('[data-do="back"]').focus({ preventScroll: true });
+/** Opens a card of the chat itself. Closing it comes back to the chat, where it was. */
+function openCard(id) {
+	const from = { hash: location.hash, chat: current, top: panel.querySelector(".orbit-chat__talk").scrollTop };
+	close();
+	if (parseHash().path === `note/${id}`) return; // it is open behind the chat already
+	back = from;
+	go(`note/${id}`);
+}
+
+/** The address changed: the window closes, or opens again when a card opened from it was closed. */
+function moved() {
+	close();
+	if (!back) return;
+	// On its own page the router opens it (openPage).
+	if (location.hash === back.hash) return inPage || parseHash().path === "chat" ? undefined : openChat();
+	if (!parseHash().path.startsWith("note/")) back = null; // gone somewhere else
 }
 
 // ---- Asking ----
@@ -670,11 +676,6 @@ const DO = {
 	},
 	pick: openPicker,
 	picked: () => openIn(current),
-	back: () => openIn(current),
-	"open-card": () => {
-		close();
-		go(`note/${seen}`);
-	},
 	"sign-in": async () => (await import("../account.js")).signInWithGoogle(),
 };
 
@@ -731,11 +732,12 @@ function build() {
 			close();
 			return openSpaceSearch(b.dataset.see);
 		}
-		if (b?.dataset.openCard || b?.dataset.openIndex) {
+		if (b?.dataset.openCard) return openCard(b.dataset.openCard);
+		if (b?.dataset.openIndex) {
 			close();
-			return go(b.dataset.openCard ? `note/${b.dataset.openCard}` : `index/${b.dataset.openIndex}`);
+			return go(`index/${b.dataset.openIndex}`);
 		}
-		if (b?.dataset.look) return preview(b.dataset.look);
+		if (b?.dataset.look) return openCard(b.dataset.look);
 		if (b?.dataset.off) return setPicked(draftOf(current).cards.filter((id) => id !== b.dataset.off));
 		const tile = e.target.closest(".cv-wall .tile");
 		if (tile) return pickTile(tile);
@@ -768,14 +770,6 @@ function build() {
 		e.preventDefault();
 		tile.click();
 	});
-	// In the card looked at, only its checkboxes do anything.
-	const card = panel.querySelector(".orbit-chat__card");
-	card.addEventListener("click", async (e) => {
-		const tick = e.target.closest('.card__body input[type="checkbox"]');
-		if (!tick) return e.preventDefault();
-		await tickOnCard(tick);
-		renderThread({ keepScroll: true });
-	});
 	panel.querySelector(".orbit-chat__box").addEventListener("submit", (e) => {
 		e.preventDefault();
 		if (pending?.chat !== current) send();
@@ -803,7 +797,7 @@ function build() {
 	// A card that got its Index in a sheet shows it here.
 	document.addEventListener("sheet:closed", () => !panel.hidden && part === "talk" && paint({ stay: true }));
 	document.addEventListener("pointerdown", outside, true);
-	window.addEventListener("hashchange", close);
+	window.addEventListener("hashchange", moved);
 	window.addEventListener("sy-settings-synced", async (e) => {
 		if (!e.detail?.includes(CHATS_KEY)) return;
 		await readChats();
@@ -859,6 +853,10 @@ export async function openChat({ cardId = "", onToggle: toggle } = {}) {
 	document.getElementById("app").inert = !inPage && !computer.matches;
 	if (!inPage) onToggle(true);
 	openIn(current);
+	// After a card: where the reading was, once openIn has gone to the newest message.
+	const at = back?.hash === location.hash && back.chat === current ? back.top : null;
+	back = null;
+	if (at !== null) requestAnimationFrame(() => (panel.querySelector(".orbit-chat__talk").scrollTop = at));
 	paintMood();
 	if (coarsePointer.matches && !inPage) panel.focus({ preventScroll: true });
 }

@@ -8,7 +8,8 @@ import { state } from "./state.js";
 import { typeNamed } from "./card-types.js";
 import { shortId } from "./note-links.js";
 import { cardEmotions, feelingsVersion } from "./feelings.js";
-import { cardType } from "./note.js";
+import { byActivity, cardType } from "./note.js";
+import { shortName } from "./on-this-day.js";
 import { sitsOnCard } from "./child-cards.js";
 import { withoutDataImages } from "../utils/data-images.js";
 import { allNotesText } from "./annotation-pages.js";
@@ -457,6 +458,32 @@ export function notesMatching(notes, q, all = notes) {
 	const v = vocabulary(all);
 	const close = query.words.map((w) => (slack(w) ? closeWords(v, w) : null));
 	return notes.filter((n) => matchesClosely(n, query, close));
+}
+
+/** Its words alone, one space between and around them: " bills for june ". */
+const spaced = (s) => ` ${(s.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).join(" ")} `;
+
+/** How well a card that `words` found fits them: its whole title, then part of it, a tag, a word of its text, part of a word. */
+function fit(n, words) {
+	const r = record(n);
+	const phrase = spaced(words.join(" "));
+	// A note with no title goes by its first line, as in every list.
+	const titles = (r.title.trim() ? r.title.split("\n") : [shortName(n)]).map(spaced);
+	const all = (test) => words.every(test);
+	if (titles.includes(phrase)) return r.title.trim() ? 6 : 5;
+	if (titles.some((t) => t.includes(phrase))) return 5;
+	if (titles.some((t) => all((w) => t.includes(spaced(w))))) return 4;
+	if (titles.some((t) => all((w) => t.includes(spaced(w).trimEnd())))) return 3;
+	if (all((w) => r.tags.includes(w.replace(/\s+/g, "-")))) return 2;
+	return all((w) => (w.match(/[\p{L}\p{N}]+/gu) || []).every((x) => wordsOf(r).has(x))) ? 1 : 0;
+}
+
+/** Sorts what the search `q` found: the best match first, and the newest first among equals. */
+export function bestFirst(notes, q) {
+	const { words } = parseQuery(q);
+	if (!words.length) return notes.sort(byActivity);
+	const fits = new Map(notes.map((n) => [n, fit(n, words)]));
+	return notes.sort((a, b) => fits.get(b) - fits.get(a) || byActivity(a, b));
 }
 
 // The last search, to narrow from while typing goes on.

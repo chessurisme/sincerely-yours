@@ -93,3 +93,19 @@ test("what comes after a question of the AI's is its to read; a mark says who an
 	assert.equal(chat({ alone: "no" }).turns[1].alone, undefined);
 	assert.deepEqual(sentTurns(chat({ alone: "yes" }))[1], { who: "orbit", text: "Which one?" });
 });
+
+test("the best match comes first, not the newest card", () => {
+	const made = (i) => `2026-12-${10 + i}T08:00:00.000Z`;
+	const card = (id, i, more) => ({ id, title: "", body: "", tags: [], createdAt: made(i), dayKey: made(i).slice(0, 10), ...more });
+	state.notes = [
+		card("part", 9, { title: "January", body: "The billsboard downtown" }),
+		card("text", 8, { title: "Reimbursements", body: "Paid the bills." }),
+		card("tag", 7, { title: "December", tags: ["Bills"] }),
+		card("inside", 6, { title: "All my bills for June" }),
+		card("line", 1, { body: "Bills\nRent, water" }),
+		card("title", 0, { title: "Bills" }),
+	];
+	const got = answerAlone({ text: "Find Bills card", now, uid: () => "o1" });
+	assert.deepEqual(got.offers[0].found, ["title", "inside", "line", "tag", "text", "part"]);
+	state.notes = [];
+});

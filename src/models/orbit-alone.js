@@ -9,7 +9,7 @@ import { readAsk } from "./orbit-ask.js";
 import { MAX_FOUND, MAX_GATHER, offersFrom } from "./orbit-offers.js";
 import { chatCards } from "./orbit-chats.js";
 import { mayAsk } from "./orbit-words.js";
-import { lastSearchWasClose, searchNotes } from "./search.js";
+import { bestFirst, lastSearchWasClose, searchNotes } from "./search.js";
 import { state } from "./state.js";
 import { normalizeTasks } from "../utils/tasks.js";
 
@@ -33,12 +33,12 @@ const plural = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
 /** Words of a card's own, set in an answer with none of its marks read as the answer's. */
 const title = (n) => `*${shortName(n).replace(/[*`\n]/g, " ").trim()}*`;
 
-/** Every card the searches find, the first search's first. `close`: only by forgiving the spelling. */
+/** Every card the searches find, the first search's first, each with its best match first. `close`: only by forgiving the spelling. */
 function search(searches) {
 	const may = state.notes.filter(mayAsk);
 	let close = false;
 	const found = searches.flatMap((s) => {
-		const some = searchNotes(may, s);
+		const some = bestFirst(searchNotes(may, s), s);
 		if (some.length && lastSearchWasClose()) close = true;
 		return some;
 	});
