@@ -9,7 +9,7 @@ import { ownerOfAccess } from "./_live.js";
 import { checkQuota } from "./_per-caller.js";
 import { readPictures } from "./_pictures.js";
 
-const PER_PERSON_DAY = 30; // messages a day for each Google account
+const PER_PERSON = 100; // messages for each Google account, every two hours (api/_per-caller.js: HOURLY)
 const MAX_CARD_TEXT = 12000; // characters of one card
 const MAX_TURNS = 6;
 const MAX_ANSWER = 8000;
@@ -93,9 +93,9 @@ export async function chat(req, res, b) {
 	if (!str(b.question, MAX_QUESTION) && !pictures.length && !(Array.isArray(b.cards) && b.cards.length)) return res.status(400).json({ error: "nothing_to_read" });
 	const who = await whoAsks(req);
 	if (!who) return res.status(401).json({ error: "needs_sign_in" });
-	// Asked before the day's count, so a busy minute doesn't cost a message.
+	// Asked before the count, so a busy minute doesn't cost a message.
 	if (!aiHasRoom()) return res.status(429).json({ error: "slow_down", retryAfter: 60 });
-	if (!(await checkQuota("chat", req, res, PER_PERSON_DAY, who))) return;
+	if (!(await checkQuota("chat", req, res, PER_PERSON, who))) return;
 	const got = await askJson({ system: system(cleanName(b.name)), text: chatText(b), pictures, schema: SCHEMA, temperature: 0.4, maxTokens: 4096 });
 	if (!got.ok && got.status === 429) return res.status(429).json({ error: "slow_down", retryAfter: got.retryAfter || 3600 });
 	if (!got.ok) return res.status(got.status === 503 ? 503 : 502).json({ error: got.unreachable ? "unreachable" : "upstream" });

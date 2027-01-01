@@ -50,7 +50,7 @@ A little Saturn that answers questions about a person's cards, finds them, and m
 
 ## What it does without a message (`models/orbit-homes.js`, `models/orbit-week.js`)
 
-These run on the device: nothing is sent, none of the 30 messages is used, and they work while Orbit rests.
+These run on the device: nothing is sent, no message is used up, and they work while Orbit rests.
 
 - **Find lost cards**, a button in a new chat while there are any. Here "lost" means in no Index (`is:unlisted`), which is wider than the search's `is:lost`; private cards, blocked ones and notes on a card are left out. At most 21 in a list, the ones with a home first, then the newest. An Index fits a card when it is about one of its tags, when half of its cards (two at least) share a tag with it, or when two or more of its closest cards are in it. Other and Pick an Index open the app's own sheet. Whether a card still needs a home is read from the Indexes each time, never stored. The AI can ask for the same list (`lost`).
 - **The weekly look back**, over a new chat: how many cards were saved in seven days, the tag most used on them, the older card (30 days or more) closest to a new one and why, and how many sit in no Index. It shows for a day from when it is first seen, or until Skip, then not for a week (`orbitWeek`, which syncs, so one device is enough). Never for a week with nothing saved.
@@ -67,7 +67,8 @@ These run on the device: nothing is sent, none of the 30 messages is used, and t
 
 - Only what was typed, the cards picked and the notes, never a private card or one blocked from the AI. A card made private later stays home from then on (`mayAsk`, asked again at each send).
 - The person must be signed in with Google and past the age check (`services/ai-gate.js`).
-- 30 messages a day for each person, counted on the server. Then Orbit rests until the count starts again (midnight UTC), kept on the device as `orbitRest`.
+- 100 messages every two hours for each person, counted on the server by the clock (from midnight UTC, so on even hours in the Philippines). Everyone together has 300 in the same two hours (`api/_per-caller.js: HOURLY`). Then Orbit rests until the count starts again, kept on the device as `orbitRest`; it never rests longer than two hours at a time.
+- Google's own free limit is for the whole app, summaries included, and its day starts at midnight Pacific time. Past it Orbit rests too, whatever its own count says. Its size is shown only in Google AI Studio.
 - Off in the EU area, the UK and Switzerland: Google allows only paid Gemini there. Once the key is a paid one, set `GEMINI_PAID` to `1` in Vercel.
 - Each question shows in Sent to AI, with the names of its cards.
 

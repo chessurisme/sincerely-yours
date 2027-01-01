@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allowCall, checkQuota, poolLimit, POOL_SHARE } from "../api/_per-caller.js";
+import { allowCall, checkQuota, poolLimit, POOL_SHARE, slotOf } from "../api/_per-caller.js";
 
 test("development quota is enforced", async () => {
 	const req = { headers: { "x-forwarded-for": "192.0.2.15" } };
@@ -76,6 +76,14 @@ test("the shared daily ceiling is the total, split between the features", () => 
 	assert.equal(poolLimit("summarize", total), 350);
 	assert.equal(poolLimit("marker", total), 50);
 	assert.equal(poolLimit("something-new", total), 50, "a feature not listed gets a small share");
+	assert.equal(poolLimit("chat", total), 300, "Orbit's, every two hours");
 	assert.equal(poolLimit("marker", 3), 1, "never none at all");
-	for (const name of ["chat", "feelings", "firecrawl", "marker", "share", "summarize", "surprise", "transcript"]) assert.ok(name in POOL_SHARE, name);
+	for (const name of ["feelings", "firecrawl", "marker", "share", "summarize", "surprise", "transcript"]) assert.ok(name in POOL_SHARE, name);
+});
+
+test("Orbit's count starts again on every even hour, the others' at midnight UTC", () => {
+	const at = Date.UTC(2027, 0, 1, 7, 50);
+	assert.deepEqual(slotOf("chat", at), { id: "2027-01-01T06", end: Date.UTC(2027, 0, 1, 8) });
+	assert.equal(slotOf("chat", Date.UTC(2027, 0, 1, 8)).id, "2027-01-01T08");
+	assert.deepEqual(slotOf("summarize", at), { id: "2027-01-01", end: Date.UTC(2027, 0, 2) });
 });

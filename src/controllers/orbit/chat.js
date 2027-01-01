@@ -307,7 +307,7 @@ function tellAnswer(id) {
 
 const FULL = "Your chats are full. Delete some old ones and empty their Trash to go on.";
 
-/** Cards in no Index, found by the app itself: nothing is sent, and no message of the day is used. `only`: of these cards. */
+/** Cards in no Index, found by the app itself: nothing is sent, and no message is used up. `only`: of these cards. */
 async function findLost(only = null) {
 	if (pending) return;
 	if (chatsFull(all)) {

@@ -131,7 +131,7 @@ test("a chat can be deleted from the list, and brought back", async ({ page }) =
 	await expect(panel.locator(".orbit-chat__row")).toHaveCount(1);
 });
 
-test("a message that gets no answer goes back in the box, and Orbit rests when the day's are used", async ({ page }) => {
+test("a message that gets no answer goes back in the box, and Orbit rests when its messages are used up", async ({ page }) => {
 	const reply = { status: 502, json: { error: "upstream" } };
 	await open(page, { answer: reply });
 	await face(page).click();
@@ -141,7 +141,7 @@ test("a message that gets no answer goes back in the box, and Orbit rests when t
 	await panel.getByRole("button", { name: "Send" }).click();
 	await expect(panel.getByRole("alert")).toContainText("No answer came");
 	await expect(box).toHaveValue("Are you there?");
-	Object.assign(reply, { status: 429, json: { error: "daily_limit", retryAfter: 60 } });
+	Object.assign(reply, { status: 429, json: { error: "used_up", retryAfter: 60 } });
 	await panel.getByRole("button", { name: "Send" }).click();
 	await expect(panel.getByText(/^Resting until/)).toBeVisible();
 	await expect(panel.getByRole("button", { name: "Send" })).toBeDisabled();

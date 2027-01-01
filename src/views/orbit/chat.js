@@ -129,7 +129,7 @@ function notesEl(notes) {
 	return box;
 }
 
-/** A new chat: what to do, and what the app can do by itself, with no message of the day used. */
+/** A new chat: what to do, and what the app can do by itself, with no message used up. */
 function helloEl() {
 	const box = el("div", "orbit-chat__hello");
 	box.append(el("p", "", `Tap + to add cards and ask about them, or ask ${orbitName()} to find one.`));
