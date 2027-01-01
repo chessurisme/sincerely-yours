@@ -43,9 +43,16 @@ function cleanTurn(t) {
 	return text || cards.length ? { id: t.id, who, text, at: t.at, ...(about ? { about } : {}), ...(who === "orbit" && time(t.hearted) ? { hearted: t.hearted } : {}), ...(cards.length ? { cards } : {}), ...(offers.length ? { offers } : {}), ...(replies.length ? { replies } : {}), ...(who === "orbit" && (t.alone === "yes" || t.alone === "talk") ? { alone: t.alone } : {}), ...(who === "orbit" && typeof t.kept === "string" && t.kept ? { kept: t.kept } : {}) } : null;
 }
 
+/** Until Jan 2027 a question and its answer with the same time could be kept the wrong way round: such a pair is turned back. */
+function pairsRight(turns) {
+	const same = (a, b, who) => b?.who === who && b.at === a.at;
+	for (let i = 0; i < turns.length - 1; i++) if (turns[i].who === "orbit" && same(turns[i], turns[i + 1], "me") && !same(turns[i], turns[i - 1], "me")) [turns[i], turns[i + 1]] = [turns[i + 1], turns[i]];
+	return turns;
+}
+
 function cleanChat(c) {
 	if (!c || typeof c !== "object" || typeof c.id !== "string" || !c.id) return null;
-	const turns = (Array.isArray(c.turns) ? c.turns : []).map(cleanTurn).filter(Boolean);
+	const turns = pairsRight((Array.isArray(c.turns) ? c.turns : []).map(cleanTurn).filter(Boolean));
 	if (!turns.length) return null;
 	const talkedAt = turns.at(-1).at;
 	return { id: c.id, changedAt: time(c.changedAt) || talkedAt, title: str(c.title, 120), notes: cleanNotes(c.notes), turns, ...(time(c.trashedAt) ? { trashedAt: c.trashedAt } : {}) };
@@ -88,7 +95,8 @@ function mergeChat(a, b) {
 	// The same answer whichever device asks, or the two would trade copies for ever.
 	const [older, newer] = a.changedAt < b.changedAt || (a.changedAt === b.changedAt && JSON.stringify(a) < JSON.stringify(b)) ? [a, b] : [b, a];
 	const turns = new Map([...older.turns, ...newer.turns].map((t) => [t.id, t]));
-	return { ...newer, turns: [...turns.values()].sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : x.id < y.id ? -1 : 1)) };
+	// Two with the same time keep the order they were kept in: an answer found on the device comes in the same moment as its question.
+	return { ...newer, turns: [...turns.values()].sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0)) };
 }
 
 /** The chat still going on: the newest, while it was talked in within REST_MS. Every other one is done. */

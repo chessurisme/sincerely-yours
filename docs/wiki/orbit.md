@@ -84,7 +84,7 @@ These run on the device: nothing is sent, no message is used up, and they work w
 - One subject, one chat. The newest chat is the one going on until three hours pass or another starts; every other is under Done. Nothing is stored for this, and writing in a done chat makes it the newest again.
 - Orbit keeps short notes as the chat goes on. Each question takes along the notes, the last 6 messages and the chat's cards, not the whole chat.
 - The list of chats, the hearts and the Trash have each row in its own glass box, like a card in an Index's list. With nothing in them they show a drop of glass and two lines, like the app's own Trash page (`views/orbit/chat.js: emptyEl`).
-- Saved as the setting `orbitChats`. Two devices' chats are put together instead of the newer copy winning (`mergeChats`, used by `models/synced-settings.js`). A deleted chat waits 30 days in the chats' own Trash (`trashedAt`), where it can be restored or deleted for good. Then it leaves a mark, so another device drops it too.
+- Saved as the setting `orbitChats`. Two devices' chats are put together instead of the newer copy winning (`mergeChats`, used by `models/synced-settings.js`). Messages stand by their time, and two of the same moment keep the order they were written in: a question and the answer found on the device often share one. A deleted chat waits 30 days in the chats' own Trash (`trashedAt`), where it can be restored or deleted for good. Then it leaves a mark, so another device drops it too.
 - Past 1.2 MB the person is asked to delete some, since a bigger setting would not sync.
 
 ## What goes to Google

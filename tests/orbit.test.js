@@ -187,6 +187,15 @@ test("a copied answer has its boxes too, without a card that is private now", ()
 	assert.equal(wholeAnswer(turn, (id) => (id === "a" ? "Green tea" : "")), "Here.\n\nTea\nTwo minutes\n\n- Green tea");
 });
 
+test("an answer stays under its question when both have the same time", () => {
+	const same = [{ id: "z", who: "me", text: "Find lost cards", at: at(1) }, { id: "a", who: "orbit", text: "These cards sit in no Index.", at: at(1) }];
+	const all = addTurns(cleanChats(null), "c1", same);
+	const order = (x) => x.chats[0].turns.map((t) => t.who);
+	assert.deepEqual(order(mergeChats(all, all)), ["me", "orbit"]);
+	// One kept the wrong way round before is put right as it is read.
+	assert.deepEqual(order(cleanChats({ chats: [{ ...all.chats[0], turns: [...same].reverse() }], gone: {} })), ["me", "orbit"]);
+});
+
 import { weekDue, weekOf, weekStarts } from "../src/models/orbit-week.js";
 
 test("the weekly look back counts seven days, and pairs a new card with the closest older one", () => {
