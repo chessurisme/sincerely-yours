@@ -360,7 +360,7 @@ function dragBar(grip, row) {
 // ---- Tucking the bar away, and the floating disc ----------------------------
 
 const FAB_SIZE = 56;
-const ORBIT_ROOM = 66; // Orbit's face and a gap
+const ORBIT_ROOM = 58; // Orbit's face and a gap
 const FAB_KEY = "sy:player-disc";
 
 /** Where the disc rests: a side, and how far down the screen (0 to 1). */

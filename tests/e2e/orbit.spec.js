@@ -19,7 +19,7 @@ const settings = (page, entries) =>
 		db.close();
 	}, entries);
 
-async function open(page, { answer = {}, hash = "#/cards" } = {}) {
+async function open(page, { answer = {}, hash = "#/cards", on = true } = {}) {
 	const asked = [];
 	await page.route("**/*", (route) => (new URL(route.request().url()).hostname === "localhost" ? route.continue() : route.abort()));
 	await page.route("**/api/**", (route) => route.fulfill({ status: 503, json: { error: "not_enabled" } }));
@@ -32,7 +32,7 @@ async function open(page, { answer = {}, hash = "#/cards" } = {}) {
 	});
 	await page.goto("http://localhost:8081/");
 	await expect(page.getByRole("textbox", { name: "Quick Note" })).toBeEditable();
-	await settings(page, { settings: [["ageCheck", "ok"]], notes: CARDS });
+	await settings(page, { settings: [["ageCheck", "ok"], ...(on ? [["orbit", { on }]] : [])], notes: CARDS });
 	await page.evaluate(() => localStorage.setItem("gd_refresh", "test"));
 	await page.goto(`http://localhost:8081/${hash}`);
 	await page.reload();
@@ -198,4 +198,23 @@ test("a long chat opens with its newest messages, and older ones come when asked
 	await chat(page).getByRole("button", { name: "Show older messages" }).click();
 	await expect(rows).toHaveCount(80);
 	await expect(chat(page).getByRole("button", { name: "Show older messages" })).toHaveCount(0);
+});
+
+test("Orbit is off until it is turned on, and goes away when turned off", async ({ page }) => {
+	await open(page, { on: false, hash: "#/orbit" });
+	const toggle = page.getByRole("switch", { name: "Turn on Orbit" });
+	await expect(toggle).not.toBeChecked();
+	await expect(page.getByRole("radiogroup", { name: "Looks" })).toBeHidden();
+	await page.evaluate(() => { location.hash = "#/cards"; });
+	await page.waitForTimeout(1500); // longer than the app waits before it brings the face
+	await expect(face(page)).toHaveCount(0);
+	await page.evaluate(() => { location.hash = "#/orbit"; });
+	await toggle.click();
+	await expect(page.getByRole("radiogroup", { name: "Looks" })).toBeVisible();
+	await page.evaluate(() => { location.hash = "#/cards"; });
+	await expect(face(page)).toBeVisible();
+	await page.evaluate(() => { location.hash = "#/orbit"; });
+	await toggle.click();
+	await page.evaluate(() => { location.hash = "#/cards"; });
+	await expect(face(page)).toBeHidden();
 });

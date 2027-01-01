@@ -11,7 +11,7 @@ const pair = (n, min, cards) => [{ id: `q${n}`, who: "me", text: `Question ${n}`
 const empty = cleanChats(null);
 
 test("Orbit's look is always one the app has, and each extra keeps its own color", () => {
-	assert.deepEqual(cleanOrbit({ look: "nope", color: 4, extra: "hat", extraColors: { bow: "pink", hat: "red", phones: "<b>" } }), { look: "glass", color: "teal", extra: "none", extraColors: { bow: "pink" } });
+	assert.deepEqual(cleanOrbit({ look: "nope", color: 4, extra: "hat", extraColors: { bow: "pink", hat: "red", phones: "<b>" } }), { on: false, look: "glass", color: "teal", extra: "none", extraColors: { bow: "pink" } });
 	const bow = cleanOrbit({ extra: "bow", extraColors: { bow: "pink" } });
 	assert.equal(extraColorOf(bow), "pink");
 	assert.equal(extraColorOf({ ...bow, extra: "nerd" }), "black");

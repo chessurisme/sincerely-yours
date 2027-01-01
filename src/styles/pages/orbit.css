@@ -84,3 +84,12 @@
 		border-color: var(--teal-50);
 	}
 }
+.orbit-about {
+	margin: var(--sp-sm) 0 var(--sp-md);
+	font-size: var(--fs-label);
+	line-height: var(--lh-ui);
+	color: var(--gray);
+}
+.orbit-choices[hidden] {
+	display: none;
+}

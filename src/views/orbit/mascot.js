@@ -11,9 +11,7 @@ const R = 54; // the ball
 const FX = 100;
 const FY = 88;
 const GAP = 21;
-// Where Orbit ducks out of sight: into its hole, or past the edge of its round button.
-const HOLE = 184;
-const RIM = 161;
+const HOLE = 184; // where it ducks out of sight; in the round button, past the edge instead
 
 const n1 = (v) => v.toFixed(1);
 const n2 = (v) => v.toFixed(2);
@@ -251,9 +249,9 @@ const ON_FACE = ["glasses", "nerd", "sunglasses"];
 // ---- All of it ----
 
 /** The half of the ring behind the ball. */
-export const drawBehind = (o, p) => (o.bare ? "" : tilt(KINDS[o.kind].ring(0, p, o.shades), p));
+export const drawBehind = (o, p) => tilt(KINDS[o.kind].ring(0, p, o.shades), p);
 /** The half in front of it. */
-export const drawFront = (o, p) => (o.bare ? "" : tilt(KINDS[o.kind].ring(1, p, o.shades), p));
+export const drawFront = (o, p) => tilt(KINDS[o.kind].ring(1, p, o.shades), p);
 /** The face and what is worn. */
 export function drawFace(o, p, mood = o.mood) {
 	const { glass, spots } = KINDS[o.kind];
@@ -265,11 +263,11 @@ export function drawFace(o, p, mood = o.mood) {
 let uid = 0;
 
 /**
- * One Orbit, still: { o, svg }, the drawing's facts and its markup. `bare` is the ball and
- * its face alone, for the small round button. mood: wait, think, answer or rest.
+ * One Orbit, still: { o, svg }, the drawing's facts and its markup. `round` is for the
+ * small round button: no shadow, and it ducks past the button's edge. mood: wait, think, answer or rest.
  */
-export function drawOrbit({ kind, color, extra, extraColor, mood = "wait", bare = false }) {
-	const o = { kind, extra, mood, bare, shades: shades(color), worn: wornShades(extraColor), id: `orbit${++uid}` };
+export function drawOrbit({ kind, color, extra, extraColor, mood = "wait", round = false }) {
+	const o = { kind, extra, mood, round, shades: shades(color), worn: wornShades(extraColor), id: `orbit${++uid}` };
 	const c = o.shades;
 	const air =
 		mood === "think"
@@ -277,9 +275,9 @@ export function drawOrbit({ kind, color, extra, extraColor, mood = "wait", bare 
 			: mood === "rest"
 			? `<g class="orbit__air" fill="none" stroke="#7f8fe8" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">${sleepZs(1.1)}</g>`
 			: "";
-	const hole = bare ? `M-150-150H350V${RIM}H-150z` : `M-150-150H350V${HOLE}H192A92 9 0 0 1 8 ${HOLE}H-150z`;
+	const hole = round ? "M6 104a94 94 0 0 1 188 0 94 94 0 0 1-188 0z" : `M-150-150H350V${HOLE}H192A92 9 0 0 1 8 ${HOLE}H-150z`;
 	const svg =
-		`<svg class="orbit" viewBox="${bare ? "45 49 110 110" : "0 0 200 200"}" overflow="visible" aria-hidden="true" focusable="false"><defs><radialGradient id="${o.id}" gradientUnits="userSpaceOnUse" cx="76" cy="66" r="120"><stop offset="0" stop-color="${c.hi}"/><stop offset=".62" stop-color="${c.base}"/><stop offset="1" stop-color="${c.lo}"/></radialGradient><clipPath id="${o.id}h"><path d="${hole}"/></clipPath></defs>` +
-		`${bare ? "" : `<ellipse class="orbit__shade" cx="100" cy="${HOLE}" rx="50" ry="7" fill="#0b2a2b" opacity=".16"/>`}<g class="orbit__well"><g class="orbit__lift"><g class="orbit__behind">${drawBehind(o, REST)}</g>${KINDS[kind].body(c, o.id)}<g class="orbit__face">${drawFace(o, REST)}</g><g class="orbit__front">${drawFront(o, REST)}</g>${air}</g></g></svg>`;
+		`<svg class="orbit" viewBox="${round ? "8 12 184 184" : "0 0 200 200"}" overflow="visible" aria-hidden="true" focusable="false"><defs><radialGradient id="${o.id}" gradientUnits="userSpaceOnUse" cx="76" cy="66" r="120"><stop offset="0" stop-color="${c.hi}"/><stop offset=".62" stop-color="${c.base}"/><stop offset="1" stop-color="${c.lo}"/></radialGradient><clipPath id="${o.id}h"><path d="${hole}"/></clipPath></defs>` +
+		`${round ? "" : `<ellipse class="orbit__shade" cx="100" cy="${HOLE}" rx="50" ry="7" fill="#0b2a2b" opacity=".16"/>`}<g class="orbit__well"><g class="orbit__lift"><g class="orbit__behind">${drawBehind(o, REST)}</g>${KINDS[kind].body(c, o.id)}<g class="orbit__face">${drawFace(o, REST)}</g><g class="orbit__front">${drawFront(o, REST)}</g>${air}</g></g></svg>`;
 	return { o, svg };
 }

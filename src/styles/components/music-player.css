@@ -215,6 +215,6 @@
 /* On a phone the bar is as wide as the screen: it starts above Orbit's face (orbit-face.css). */
 @media (max-width: 699px) {
 	.player {
-		bottom: calc(var(--tabbar-h) + var(--gutter) + 66px + var(--safe-b));
+		bottom: calc(var(--tabbar-h) + var(--gutter) + 58px + var(--safe-b));
 	}
 }

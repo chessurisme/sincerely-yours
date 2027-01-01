@@ -4,7 +4,8 @@ A little Saturn that answers questions about the cards a person picks. It uses G
 
 ## Where it is
 
-- A round face (Orbit without its ring) floats at the bottom left of Home, Cards and Index pages only, and is hidden while the chat is open (`controllers/orbit/face.js: belongs`). It loads once the app is quiet, never with it.
+- Off until the person turns it on in Settings > Orbit (`on` in the setting `orbit`, `models/orbit-on.js`). Off, its code isn't even loaded, and no card's menu has Ask Orbit. Its looks show on that page only once it is on.
+- A round face (48px, its ring just inside the edge) floats at the bottom left of Home, Cards and Index pages only, and is hidden while the chat is open (`controllers/orbit/face.js: belongs`). It loads once the app is quiet (`src/main.js: orbitIfOn`), never with it.
 - The music player's disc may sit on the same side: it stops above the face (`controllers/music-player.js: placeFab`). On a phone the whole bar starts above it too (`styles/components/music-player.css`).
 - Ask Orbit, in a card's More menu, opens a new chat with that card. It sends `orbit:ask`, which `src/main.js` hears. Private and blocked cards don't have the row.
 

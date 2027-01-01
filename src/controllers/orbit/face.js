@@ -1,7 +1,8 @@
-// The floating face: Orbit without its ring, at the bottom left of Home, Cards and Index.
+// The floating face: Orbit in a round button, at the bottom left of Home, Cards and Index.
 // A tap opens the chat (controllers/orbit/chat.js, loaded then). Loaded once the app is
 // up and quiet (src/main.js).
 import "../../styles/components/orbit-face.css";
+import { orbitOn, readOrbitOn } from "../../models/orbit-on.js";
 import { report } from "../../models/problems.js";
 import { toast } from "../../views/components/sheet.js";
 import { showOrbit } from "../../views/orbit/alive.js";
@@ -16,7 +17,7 @@ let open = false; // the chat is open: its own Orbit is enough
 const belongs = (path) => path === "home" || path === "cards" || path === "index" || path.startsWith("index/");
 
 function place() {
-	face.hidden = open || !belongs(parseHash().path);
+	face.hidden = open || !orbitOn() || !belongs(parseHash().path);
 }
 
 /** Opens the chat, with a card for a new one when it was asked about (a card's Ask Orbit). */
@@ -38,7 +39,7 @@ export async function openOrbit(cardId = "") {
 }
 
 function paint() {
-	showOrbit(face, { ...faceNow(), bare: true });
+	showOrbit(face, { ...faceNow(), round: true });
 	face.setAttribute("aria-label", SAYS[orbit.mood]);
 }
 
@@ -51,8 +52,14 @@ export async function initOrbitFace() {
 	face.addEventListener("click", () => openOrbit());
 	document.body.append(face);
 	window.addEventListener("hashchange", place);
-	window.addEventListener("sy-orbit", readOrbit);
-	window.addEventListener("sy-settings-synced", (e) => e.detail?.includes("orbit") && readOrbit());
+	// A new look, or turned on or off: here, or on another device.
+	const again = async () => {
+		await readOrbitOn();
+		place();
+		await readOrbit();
+	};
+	window.addEventListener("sy-orbit", again);
+	window.addEventListener("sy-settings-synced", (e) => e.detail?.includes("orbit") && again());
 	onOrbit(paint);
 	await readOrbit();
 	place();

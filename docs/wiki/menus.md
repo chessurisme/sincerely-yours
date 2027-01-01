@@ -4,7 +4,7 @@ The card menu, the phone sheet, and deleting with Undo.
 
 ## A card's menus
 
-- A card's menus: one list, `controllers/card-actions.js: cardMenuItems` (only what is done most is in the first list, Hick's law: Edit, Pin, Add to Index, Share ▸ share or a 24-hour link, More ▸ with all the rest, Delete; a new action goes in More, as Ask Orbit did; a letter in More works from the first list too).
+- A card's menus: one list, `controllers/card-actions.js: cardMenuItems` (only what is done most is in the first list, Hick's law: Edit, Pin, Add to Index, Share ▸ share or a 24-hour link, More ▸ with all the rest, Delete; a new action goes in More, as Ask Orbit did (only when Orbit is on); a letter in More works from the first list too).
 - The "…" or right-click on a card in the side panel, and a mouse's right-click on a card anywhere (`controllers/card-menu.js: openCardMenu`), show it as the small menu with a key letter per row (`plainItems` drops the icons; Open in ▸ New tab / Split right on a computer).
 - A finger's long press opens the phone's menu sheet; on a larger touch screen it lifts the card (`controllers/lift-menu.js: held`, which tells a finger from a mouse by the last `pointerType`) and draws the same list under it, quiet icons at the end, Share and More opening in place with a way back.
 - All run the same actions (`runCardAction`), Rename (in the row itself in the panel, in a sheet from the cards; `setTitle` sends `sy-card-renamed` first, so the reader and its Cards tab show the name at once) and Copy ID (`note-links.js: shortId`) among them. The small menu is `views/components/pop-menu.js` (arrows, Enter, a row's letter, Escape)

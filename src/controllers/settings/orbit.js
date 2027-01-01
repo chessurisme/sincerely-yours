@@ -1,4 +1,4 @@
-// Settings > Orbit: picks how the helper looks. Loaded when the page is first
+// Settings > Orbit: turns the helper on and picks how it looks. Loaded when the page is first
 // opened (controllers/router.js), with its styles.
 import { report } from "../../models/problems.js";
 import "../../styles/pages/orbit.css";
@@ -20,16 +20,17 @@ async function pick(key, id) {
 		await db.setSetting("orbit", orbit);
 		window.dispatchEvent(new CustomEvent("sy-orbit"));
 	} catch (e) {
-		report("Orbit's new look could not be saved", e, { part: "Settings" });
+		report("Orbit's settings could not be saved", e, { part: "Settings" });
 		orbit = before;
 		paintOrbitPage(root, orbit);
-		toast("Orbit's new look was not saved. Please try again.");
+		toast("Your change to Orbit was not saved. Please try again.");
 	}
 }
 
 function build() {
 	buildOrbitPage(root);
 	root.addEventListener("click", (e) => {
+		if (e.target.closest("[data-orbit-on]")) return pick("on", !orbit.on);
 		const b = e.target.closest("[data-orbit]");
 		if (b) pick(b.dataset.orbit, b.dataset.id);
 	});

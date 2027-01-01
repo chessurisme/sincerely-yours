@@ -252,7 +252,7 @@ result ("ok" | "busy" | "failed" | "offline" | "off") }
 ## Orbit's settings (`models/orbit.js`, `models/orbit-chats.js`)
 
 ~~~text
-orbit: { look, color, extra, extraColors: { bow: "pink", … } }     names from models/orbit.js
+orbit: { on (false until turned on), look, color, extra, extraColors: { bow: "pink", … } }     names from models/orbit.js
 orbitChats: {
   chats: [{ id, changedAt (for merging), title, notes: ["…"],
             turns: [{ id, who ("me" | "orbit"), text, at, cards?: [card IDs] }] }],   newest first

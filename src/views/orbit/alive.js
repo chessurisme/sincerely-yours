@@ -141,7 +141,6 @@ function paint(it, now, dt) {
 	p.alive = calm ? null : ALIVE[mood](sec, look(it, dt));
 	let down = pose.down || 0;
 	if (mood === "answer" && !it.move) down = -7 * Math.abs(Math.sin(sec * 4)); // happy little hops
-	if (o.bare && down > 0) down *= 0.68;
 	put(it, "behind", drawBehind(o, p));
 	put(it, "front", drawFront(o, p));
 	put(it, "face", drawFace(o, p, mood));
@@ -185,7 +184,7 @@ function tick(now) {
 }
 
 function startMove(it) {
-	const pick = Object.keys(TIME).filter((m) => m !== it.before && !(it.o.bare && m === "ring"));
+	const pick = Object.keys(TIME).filter((m) => m !== it.before);
 	it.before = pick[Math.floor(Math.random() * pick.length)];
 	it.move = { name: it.before };
 }

@@ -15,14 +15,22 @@ const option = (g) => (x) =>
 
 /** Writes the page once; paintOrbitPage fills it in. */
 export function buildOrbitPage(root) {
-	root.innerHTML = `<div class="orbit-show"></div>${GROUPS.map(
+	root.innerHTML = `<div class="orbit-show"></div>
+		<ul class="rows"><li><div class="row row--static">
+			<svg class="icon icon--16" aria-hidden="true"><use href="#i-orbit" /></svg><span class="row__label">Turn on Orbit</span>
+			<button class="toggle" type="button" role="switch" data-orbit-on aria-checked="false" aria-label="Turn on Orbit"><span class="toggle__knob"></span></button>
+		</div></li></ul>
+		<p class="orbit-about">It answers questions about cards you pick. What you send goes to Google's Gemini, so keep private things out.</p>
+		<div class="orbit-choices" hidden>${GROUPS.map(
 		// The extra's color sits right under the extras, in the same group.
 		(g) => `${g.name ? "" : `<h2 class="rows-group__title" id="orbit-${g.key}-title">${g.label}</h2>`}<div class="${g.draws ? "orbit-picks" : "orbit-dots"}" role="radiogroup" ${g.name ? `aria-label="${g.name}"` : `aria-labelledby="orbit-${g.key}-title"`} data-group="${g.key}">${g.list.map(option(g)).join("")}</div>`,
-	).join("")}`;
+	).join("")}</div>`;
 }
 
 /** Shows `orbit` (models/orbit.js: cleanOrbit) as it is set now. */
 export function paintOrbitPage(root, orbit) {
+	root.querySelector("[data-orbit-on]").setAttribute("aria-checked", String(orbit.on));
+	root.querySelector(".orbit-choices").hidden = !orbit.on;
 	const now = { look: orbit.look, color: orbit.color, extra: orbit.extra, extraColor: extraColorOf(orbit) };
 	showOrbit(root.querySelector(".orbit-show"), orbitFace(orbit));
 	for (const b of root.querySelectorAll("[data-orbit]")) {
