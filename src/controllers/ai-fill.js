@@ -45,10 +45,12 @@ export async function fillCard(id, { again = false, only } = {}) {
 	if (!n || n.aiLocked) return { filled: [], status: "locked", updated: null };
 	// Regenerate: the AI is asked as if the card had none of what it gave before.
 	if (again) forgetFeelings(id);
-	const { filled, patch, status } = await fillMissing(again ? asIfNeverSent(n) : n, { only });
+	const { filled, patch: got, status } = await fillMissing(again ? asIfNeverSent(n) : n, { only });
 	const cur = state.notes.find((x) => x.id === id);
+	// Locked from the AI meanwhile: only what Whisper heard stays, since that was made on this device.
+	const patch = !cur?.aiLocked ? got : got.transcript ? { transcript: got.transcript } : {};
 	let updated = null;
-	if (cur && !cur.aiLocked && (patch.article || patch.summary || patch.tags || patch.title || patch.captions || patch.pictureTextFor !== undefined)) {
+	if (cur && (patch.transcript || patch.article || patch.summary || patch.tags || patch.title || patch.captions || patch.pictureTextFor !== undefined)) {
 		updated = { ...cur, updatedAt: new Date().toISOString() };
 		if (patch.article && cur.article) {
 			const merged = { ...cur.article, ...patch.article };
@@ -62,6 +64,7 @@ export async function fillCard(id, { again = false, only } = {}) {
 			updated.summary = patch.summary;
 			delete updated.summaryByHand;
 		}
+		if (patch.transcript) updated.transcript = patch.transcript;
 		if (patch.tags) updated.tags = normalizeTags([...(cur.tags || []), ...patch.tags]);
 		// A title typed meanwhile wins.
 		if (patch.title && !(cur.title || "").trim()) updated.title = patch.title;

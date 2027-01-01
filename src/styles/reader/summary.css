@@ -61,6 +61,21 @@
 	opacity: 0.7;
 	text-decoration: line-through;
 }
+/* A key moment's time: plays the card's recording or video from there. */
+.reader__summary-time {
+	margin: -4px 2px -4px -4px;
+	padding: 4px;
+	border: 0;
+	background: none;
+	color: var(--teal);
+	font: inherit;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+}
+.reader__summary-time:hover {
+	text-decoration: underline;
+}
 /* The pencil beside "Summary": the person can write over what the AI wrote. */
 .reader__summary-edit {
 	display: inline-grid;

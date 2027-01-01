@@ -57,6 +57,19 @@ test("summarize reads the words written in pictures, and only when there are pic
 	assert.equal(noPictures.body.words, "");
 });
 
+test("a recording's words go with their times, past the usual limit, and its points begin with a plain time", async () => {
+	process.env.GEMINI_API_KEY = "test";
+	const asked = fakeGemini({ title: "Pasta Night", summary: "This video cooks pasta.", points: { heading: "Key Moments", style: "bullets", items: ["[2:15] - Garlic goes in", "(0:05) Water boils", "1:02:03 – 1:03:00: Serve", "4:3 picture shape"] }, plot: "", tags: [], vibe: [], emotions: [], metadata: [], words: "" });
+	const r = res();
+	const text = `${"[0:00] word ".repeat(2000)}THE END`;
+	await summarize(req({ type: "media", kind: "video", text }), r);
+	assert.equal(r.code, 200);
+	assert.match(r.body.summary, /- 2:15 Garlic goes in\n- 0:05 Water boils\n- 1:02:03 Serve\n- 4:3 picture shape$/);
+	assert.match(JSON.stringify(asked[0].body), /THE END/);
+	await summarize(req({ type: "note", text }), res());
+	assert.doesNotMatch(JSON.stringify(asked[1].body), /THE END/);
+});
+
 test("summarize rests when Gemini is over its limit", async () => {
 	fakeGemini({}, 429);
 	const r = res();

@@ -14,6 +14,7 @@ import { captionKey } from "../../models/captions.js";
 import { answerOf, logAiCall } from "../../models/ai-history.js";
 import { db } from "../../models/db.js";
 import { picturesMayGo } from "../ai-gate.js";
+import { MAX_SPOKEN } from "../../models/hearing.js";
 import { MAX_LYRICS } from "../../models/lyrics-for-ai.js";
 import { withoutPrivateTags } from "../../models/private-cards.js";
 
@@ -204,7 +205,7 @@ function cardPictures(a) {
 async function remember(what, input, res, data, small) {
 	const result = !res ? "offline" : res.ok ? "ok" : res.status === 429 || res.status === 503 ? "busy" : "failed";
 	const { pictures, ...rest } = input;
-	await logAiCall({ what, card: input.title || (input.type === "quote" ? "A quote" : input.type === "note" ? "A note" : input.type === "canvas" ? "A canvas" : "A picture"), provider: (data && data.provider) || "", sent: { ...rest, pictures: small }, got: res && res.ok ? answerOf(data) : null, result, status: res?.status, reason: data?.error });
+	await logAiCall({ what, card: input.title || (input.type === "quote" ? "A quote" : input.type === "note" ? "A note" : input.type === "canvas" ? "A canvas" : input.type === "media" ? `A ${input.kind === "video" ? "video" : "recording"}` : "A picture"), provider: (data && data.provider) || "", sent: { ...rest, pictures: small }, got: res && res.ok ? answerOf(data) : null, result, status: res?.status, reason: data?.error });
 }
 
 let chain = Promise.resolve();
@@ -240,7 +241,7 @@ async function summarizeNote({ type = "note", kind = type, title, text, blobs = 
 	const u = await summaryUsage();
 	if (u.pausedUntil > Date.now() || u.calls >= DAILY) return keep("busy");
 	const { pictures } = await allSendable(blobs);
-	const input = { type, kind, title: (title || "").slice(0, 500), text: (text || "").slice(0, MAX_TEXT), ...(pictures.length ? { pictures } : {}) };
+	const input = { type, kind, title: (title || "").slice(0, 500), text: (text || "").slice(0, type === "media" ? MAX_TEXT + MAX_SPOKEN : MAX_TEXT), ...(pictures.length ? { pictures } : {}) };
 	if (!input.text.trim() && !input.title.trim() && !pictures.length) return keep("empty");
 	const small = pictures.length ? (await Promise.all(blobs.map(historyPicture))).filter(Boolean) : [];
 	let res;
@@ -262,6 +263,7 @@ async function summarizeNote({ type = "note", kind = type, title, text, blobs = 
 	if (!res.ok || typeof data.summary !== "string" || !data.summary) return keep("failed");
 	return {
 		card: {
+			title: typeof data.title === "string" ? data.title.trim() : "",
 			summary: data.summary,
 			// Never a private tag from the AI (an older server may still send one): it would hide the card.
 			tags: Array.isArray(data.tags) ? withoutPrivateTags(data.tags.filter((t) => typeof t === "string")) : [],

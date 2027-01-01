@@ -45,6 +45,8 @@ One short sentence that opens with what the card is ("This recipe…", "This vid
 
 Files: `models/summary.js` (tested, used by the server too), `views/reader/tags.js: fillSummary`, `controllers/reader/summary-edit.js`, `styles/reader/summary.css`
 
+The key moments of an uploaded recording or video begin with their time, drawn as a button that plays the file from there (`views/reader/tags.js: timeButton`, `views/attachments.js: playFrom`). A time past the file's end is left as plain words. How they are made: [ai](ai.md).
+
 ## Editing a card's summary
 
 The box to write in has Bullets, Numbered list and Checkboxes buttons, and Enter starts the next item (on an empty one it ends the list).
