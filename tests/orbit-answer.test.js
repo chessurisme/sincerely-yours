@@ -41,7 +41,8 @@ test("offers keep only what they need, name cards that were sent, and never a pr
 		uid,
 	);
 	assert.deepEqual(got, [{ id: "o1", do: "tag", cards: ["a", "b"], tags: ["tea", "kitchen"] }]);
-	assert.deepEqual(offersFrom([{ do: "back", cards: [2, 1], words: "2027-02-03" }], ["a", "b"], () => "x"), [{ id: "x", do: "back", cards: ["b"], day: "2027-02-03" }]);
+	assert.deepEqual(offersFrom([{ do: "back", cards: [2, 1], words: "2027-02-03" }], ["a", "b"], () => "x"), [{ id: "x", do: "back", cards: ["b", "a"], day: "2027-02-03" }]);
+	assert.deepEqual(offersFrom([{ do: "pin", cards: [2, 1] }], ["a", "b"], () => "x"), [{ id: "x", do: "pin", cards: ["b"] }]);
 	// Kept and read again, they are the same.
 	assert.deepEqual(cleanOffers(got), got);
 	assert.deepEqual(cleanOffers([{ id: "f", do: "find", words: "tea", found: ["a", 4] }]), [{ id: "f", do: "find", words: "tea", found: ["a"] }]);
@@ -53,4 +54,12 @@ test("a search for several words falls back to the cards with most of them", () 
 	assert.deepEqual(findCards("garlic rice dinner", search).map((c) => c.id), [0]);
 	assert.deepEqual(findCards("garlic", search).map((c) => c.id), [0, 1]);
 	assert.deepEqual(findCards("nothing here", search), []);
+});
+
+test("an Index from a search needs a name and words, and keeps up to a hundred cards; a lost card's home stays with it", () => {
+	const [g, l, bad] = [{ id: "1", do: "gather", title: "Tea", words: "tea", found: Array.from({ length: 120 }, (_, i) => `n${i}`) }, { id: "2", do: "lost", found: ["a", "b"], homes: { a: "i1", z: "i2", b: 4 } }, { id: "3", do: "gather", title: "Tea" }];
+	const kept = cleanOffers([g, l, bad]);
+	assert.equal(kept.length, 2);
+	assert.equal(kept[0].found.length, 100);
+	assert.deepEqual(kept[1], { id: "2", do: "lost", found: ["a", "b"], homes: { a: "i1" } });
 });

@@ -40,11 +40,21 @@ A little Saturn that answers questions about a person's cards, finds them, and m
 
 ## What it can do (`models/orbit-offers.js`, `controllers/orbit/offers.js`)
 
-- The AI lists `actions`: find cards, cards close to one (Same Space), a new note, add to a note, rename, tag, put in an Index, pin, bring back on a day, write the summary again, delete. They become offers, kept on its message.
-- **Every change waits for a tap on its button.** Words inside a saved page could talk the AI into asking for one, so nothing it says changes a card by itself. Only finding runs at once, since it only reads, on the device; what it finds is not sent anywhere until the person adds it.
+- The AI lists `actions`: find cards, cards close to one (Same Space), lost cards, an Index from a search (`gather`), a new note, add to a note, rename, tag, put in an Index, pin, bring back on a day, write the summary again, delete. They become offers, kept on its message.
+- **Every change waits for a tap on its button.** Words inside a saved page could talk the AI into asking for one, so nothing it says changes a card by itself. Only looking (`find`, `near`, `lost`, and the search of a `gather`) runs at once, since it only reads, on the device; what it finds is not sent anywhere until the person adds it.
 - Changes can be undone (a toast), and deleting goes to the Trash. Private and blocked cards are never found or changed, and it can't add a private tag.
 - Found cards are a list to tick: five rows, then Show more, at most 21. A chat holds 7, so the button says "Add all 4", "Add first 7" or "Add 2 cards", and the boxes stop when it is full. See in Cards opens the same search.
+- **An Index from a chat** ("put my tea cards together"). `gather` searches every card here, up to 100, and lists them all ticked; the person takes off what doesn't belong, then makes the Index. One with that name already gets the cards added. `index` is only for cards already in the chat. Undo takes the new Index away again, unless it was changed since.
+- **Bring back on a day.** The box has Other day, which opens the app's own calendar. A box left until its day went by only offers a new day.
 - To add one: a kind in `KINDS`, a box in `pieces.js: ACT`, what it does in `offers.js: DO`, and a line in the AI's instructions (`api/_chat.js`).
+
+## What it does without a message (`models/orbit-homes.js`, `models/orbit-week.js`)
+
+These run on the device: nothing is sent, none of the 30 messages is used, and they work while Orbit rests.
+
+- **Find lost cards**, a button in a new chat while there are any. Here "lost" means in no Index (`is:unlisted`), which is wider than the search's `is:lost`; private cards, blocked ones and notes on a card are left out. At most 21 in a list, the ones with a home first, then the newest. An Index fits a card when it is about one of its tags, when half of its cards (two at least) share a tag with it, or when two or more of its closest cards are in it. Other and Pick an Index open the app's own sheet. Whether a card still needs a home is read from the Indexes each time, never stored. The AI can ask for the same list (`lost`).
+- **The weekly look back**, over a new chat: how many cards were saved in seven days, the tag most used on them, the older card (30 days or more) closest to a new one and why, and how many sit in no Index. It shows for a day from when it is first seen, or until Skip, then not for a week (`orbitWeek`, which syncs, so one device is enough). Never for a week with nothing saved.
+- **Keep as a note**, under an answer that has no box or quick replies. The note is named by the question (the chat's name when that was a word or two) and ends with links to the cards the chat had by then. The answer remembers its note (`kept`); once that note is deleted the button is back.
 
 ## Chats and when one is done (`models/orbit-chats.js`)
 
@@ -61,4 +71,4 @@ A little Saturn that answers questions about a person's cards, finds them, and m
 - Off in the EU area, the UK and Switzerland: Google allows only paid Gemini there. Once the key is a paid one, set `GEMINI_PAID` to `1` in Vercel.
 - Each question shows in Sent to AI, with the names of its cards.
 
-Files: `models/orbit.js`, `models/orbit-on.js`, `api/_chat.js`, `services/orbit.js`, `controllers/orbit/mood.js`, `controllers/settings/orbit.js`, `views/settings/orbit.js`, `styles/components/orbit-chat.css`, `styles/components/orbit-pieces.css`, `styles/components/orbit-face.css`, `styles/pages/orbit.css`; tests `tests/orbit.test.js`, `tests/orbit-server.test.js`, `tests/orbit-answer.test.js`, `tests/e2e/orbit.spec.js`
+Files: `models/orbit.js`, `models/orbit-on.js`, `models/orbit-homes.js`, `models/orbit-week.js`, `api/_chat.js`, `services/orbit.js`, `controllers/orbit/mood.js`, `controllers/settings/orbit.js`, `views/settings/orbit.js`, `styles/components/orbit-chat.css`, `styles/components/orbit-pieces.css`, `styles/components/orbit-face.css`, `styles/pages/orbit.css`; tests `tests/orbit.test.js`, `tests/orbit-server.test.js`, `tests/orbit-answer.test.js`, `tests/e2e/orbit.spec.js`

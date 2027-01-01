@@ -1,29 +1,34 @@
 // Orbit's chat: opening and closing it, writing, adding cards, the list of chats and
 // deleting one. What is kept: models/orbit-chats.js; how it is drawn: views/orbit/chat.js.
-import { addTurns, changeOffer, chatCards, CHATS_KEY, chatsFull, cleanChats, deleteChat, emptyOldChats, MAX_CARDS, mergeChats, openChat as goingOn, REST_MS, restoreChat, trashChat, trashedChats } from "../../models/orbit-chats.js";
+import { addTurns, answerNote, changeOffer, chatCards, CHATS_KEY, chatsFull, cleanChats, deleteChat, emptyOldChats, markKept, MAX_CARDS, mergeChats, openChat as goingOn, REST_MS, restoreChat, trashChat, trashedChats } from "../../models/orbit-chats.js";
 import { orbitName } from "../../models/orbit-on.js";
+import { WEEK_KEY, weekDue, weekStarts } from "../../models/orbit-week.js";
 import { cardsTyped, mayAsk } from "../../models/orbit-words.js";
 import { idStarts } from "../../models/card-pick.js";
 import { db, uid } from "../../models/db.js";
+import { shortId } from "../../models/note-links.js";
 import { byActivity } from "../../models/note.js";
 import { noted, report } from "../../models/problems.js";
 import { searchNotes } from "../../models/search.js";
 import { state } from "../../models/state.js";
 import { askOrbit } from "../../services/orbit.js";
 import { notify, permissionState } from "../../services/reminders.js";
+import { dayKey } from "../../utils/dates.js";
 import { clockTime } from "../../utils/format.js";
 import { haptic } from "../../utils/haptics.js";
 import { cardWall } from "../../views/canvas/card-wall.js";
+import { openDatePicker } from "../../views/components/datepicker.js";
 import { showSheet, toast } from "../../views/components/sheet.js";
 import { coarsePointer, computer } from "../../views/media-queries.js";
 import { pokeOrbit, showOrbit } from "../../views/orbit/alive.js";
 import { buildChat, emptyCards, paintCard, paintList, paintName, paintPicked, paintTalk, showPart } from "../../views/orbit/chat.js";
 import { renderThread } from "../../views/thread/thread.js";
 import { tickOnCard } from "../card-tick.js";
+import { chooseIndexes } from "../index-pick.js";
 import { go, parseHash } from "../route.js";
 import { openSpaceSearch } from "../search.js";
 import { faceNow, onOrbit, orbit, setMood, setUnread } from "./mood.js";
-import { doOffer, readyOffers } from "./offers.js";
+import { doOffer, giveHome, lastWeek, lostOffer, newNote, readNear, readyOffers } from "./offers.js";
 
 const NEW = "new"; // the chat that has no message yet
 let panel = null;
@@ -39,6 +44,7 @@ let seen = ""; // the card being looked at
 let closedAt = 0;
 let inPage = false; // it fills its own page (#/chat), not a window over the app
 let inTrash = false; // the list shows the Trash
+let weekOn = false; // the weekly look back shows over a new chat
 let fresh = ""; // the answer that just came: its words fade in once
 // In lists of found cards, by the offer's ID: the cards ticked, and whether the whole list is shown.
 const ticks = new Map();
@@ -86,6 +92,8 @@ function paintSend() {
 
 /** What a list of found cards shows for an offer (views/orbit/pieces.js). */
 function listOf(offer) {
+	// Cards for an Index start ticked, and the chat's seven are no limit there.
+	if (offer.do === "gather") return { ticked: ticks.get(offer.id) || new Set(offer.found), all: opened.has(offer.id) };
 	const had = new Set([...chatCards(chatNow()), ...draftOf(current).cards]);
 	const ticked = new Set([...(ticks.get(offer.id) || [])].filter((id) => !had.has(id)));
 	return { had, ticked, room: MAX_CARDS - had.size, all: opened.has(offer.id) };
@@ -96,10 +104,41 @@ const watching = () => !!panel && !panel.hidden && part === "talk" && document.v
 
 function paint({ older = false, stay = false } = {}) {
 	if (orbit.unread && orbit.unread === current && watching()) setUnread("");
-	paintTalk(panel, { older, stay, fresh, list: listOf, pages, chat: chatNow(), pending: pending?.chat === current ? pending : null, trouble: trouble?.chat === current ? trouble : null });
+	const week = weekOn && !chatNow() && !pending ? lastWeek() : null;
+	if (week) weekSeen();
+	paintTalk(panel, { older, stay, week, fresh, list: listOf, pages, chat: chatNow(), pending: pending?.chat === current ? pending : null, trouble: trouble?.chat === current ? trouble : null });
 	fresh = "";
 	paintPicked(panel, draftOf(current).cards);
 	paintSend();
+}
+
+// ---- The weekly look back (models/orbit-week.js) ----
+
+let weekKept = null;
+async function readWeek() {
+	try {
+		weekKept = await db.getSetting(WEEK_KEY, null);
+		weekOn = weekDue(weekKept);
+		if (weekOn) await readNear();
+	} catch (e) {
+		report("The weekly look back could not be read", e, { level: "warn", part: "App" });
+	}
+}
+
+function keepWeek(next) {
+	weekKept = next;
+	return db.setSetting(WEEK_KEY, next).catch(noted("The weekly look back could not be marked as seen", { part: "Saving" }));
+}
+
+/** Written down the first time it is drawn: the next one is a week from then. */
+function weekSeen() {
+	if (weekStarts(weekKept)) keepWeek({ at: new Date().toISOString() });
+}
+
+function skipWeek() {
+	weekOn = false;
+	keepWeek({ ...weekKept, skipped: true });
+	repaint();
 }
 
 /** The box grows with what is typed, up to the CSS's max-height. */
@@ -206,7 +245,7 @@ async function send(said = "") {
 	const { cards } = draftOf(current);
 	if (!text && !cards.length) return;
 	if (chatsFull(all)) {
-		trouble = { chat: current, text: "Your chats are full. Delete some old ones and empty their Trash to go on." };
+		trouble = { chat: current, text: FULL };
 		return paint();
 	}
 	const asked = { id: uid(), who: "me", text, at: new Date().toISOString(), ...(cards.length ? { cards } : {}) };
@@ -266,16 +305,106 @@ function tellAnswer(id) {
 	if (orbit.look.tell && document.visibilityState === "hidden" && permissionState() === "granted") notify("Your answer is ready.", "sy-orbit", orbitName());
 }
 
+const FULL = "Your chats are full. Delete some old ones and empty their Trash to go on.";
+
+/** Cards in no Index, found by the app itself: nothing is sent, and no message of the day is used. `only`: of these cards. */
+async function findLost(only = null) {
+	if (pending) return;
+	if (chatsFull(all)) {
+		trouble = { chat: current, text: FULL };
+		return paint();
+	}
+	const from = current;
+	const at = new Date().toISOString();
+	try {
+		const offers = [await lostOffer({ id: uid(), do: "lost" }, only)];
+		const id = from === NEW ? uid() : from;
+		const answer = { id: uid(), who: "orbit", text: "These cards sit in no Index. Give each one a home.", at, offers };
+		await keep((now) => addTurns(now, id, [{ id: uid(), who: "me", text: only ? "Find a home for this week's cards" : "Find lost cards", at }, answer]));
+		if (current !== from) return;
+		// What was being typed comes along.
+		if (id !== from && drafts.has(from)) drafts.set(id, drafts.get(from));
+		if (id !== from) drafts.delete(from);
+		current = id;
+		fresh = answer.id;
+		paint();
+		focusBox();
+	} catch (e) {
+		report("The cards in no Index could not be looked for", e, { part: "Index" });
+		toast("That did not work. Please try again.");
+	}
+}
+
+const offerOf = (id) => chatNow()?.turns.flatMap((t) => t.offers || []).find((o) => o.id === id);
+
+/** Draws the talk again after a change in it, and puts the keyboard on `next`, since the button it was on is gone. */
+function repaint(next = "") {
+	if (panel.hidden || part !== "talk") return;
+	paint({ stay: true });
+	(next && panel.querySelector(next) || panel.querySelector(".orbit-chat__talk")).focus({ preventScroll: true });
+}
+
+/** Puts a lost card in the Index that fits it. */
+async function putHome(b) {
+	const { home, index } = b.dataset;
+	b.disabled = true;
+	try {
+		await giveHome(home, index, () => repaint());
+		haptic("success");
+	} catch (e) {
+		report("A card could not be put in an Index", e, { part: "Index" });
+		toast("That did not work. Please try again.");
+	}
+	repaint("[data-home]");
+}
+
+/** Keeps an answer as a note, linked to the cards the chat had by then. */
+async function keepAnswer(b) {
+	const chat = chatNow();
+	const i = chat?.turns.findIndex((t) => t.id === b.dataset.keep) ?? -1;
+	if (i < 0 || b.disabled) return;
+	b.disabled = true;
+	try {
+		const cards = chatCards({ turns: chat.turns.slice(0, i) }).map((id) => state.notes.find((n) => n.id === id)).filter(mayAsk);
+		const id = await newNote(answerNote(chat, chat.turns[i].id, cards.map(shortId)));
+		await keep((now) => markKept(now, chat.id, chat.turns[i].id, id));
+		haptic("success");
+		if (current === chat.id) repaint(`[data-open-card="${CSS.escape(id)}"]`);
+	} catch (e) {
+		report("An answer could not be kept as a note", e, { part: "Saving" });
+		b.disabled = false;
+		toast("It was not kept. Please try again.");
+	}
+}
+
+/** Another day for a card to come back, before it is set. */
+function otherDay(b) {
+	const offer = offerOf(b.dataset.day);
+	if (!offer) return;
+	const chat = current;
+	const [y, m, d] = offer.day.split("-").map(Number);
+	openDatePicker({
+		date: new Date(Math.max(new Date(y, m - 1, d), Date.now())),
+		future: true,
+		onSave: async (when) => {
+			await keep((now) => changeOffer(now, chat, offer.id, { day: dayKey(when) }));
+			if (current === chat) repaint(`[data-act="${CSS.escape(offer.id)}"]`);
+		},
+	});
+}
+
 /** Does what an offer's button says, and keeps that it is done. */
 async function act(button) {
-	const offer = chatNow()?.turns.flatMap((t) => t.offers || []).find((o) => o.id === button.dataset.act);
+	let offer = offerOf(button.dataset.act);
 	if (!offer || offer.done || button.disabled) return;
 	const chat = current;
 	const mark = async (done) => {
-		await keep((now) => changeOffer(now, chat, offer.id, { done }));
+		// The Index's list keeps only the cards that went in.
+		await keep((now) => changeOffer(now, chat, offer.id, { done, ...(offer.do === "gather" && done ? { found: offer.cards } : {}) }));
 		if (current === chat && part === "talk") paint({ stay: true });
 	};
 	button.disabled = true;
+	if (offer.do === "gather") offer = { ...offer, cards: offer.found.filter((id) => listOf(offer).ticked.has(id)) };
 	try {
 		const done = await doOffer(offer, () => mark(""));
 		if (done) {
@@ -291,7 +420,7 @@ async function act(button) {
 
 /** Adds cards from a list Orbit found: the ticked ones, or as many as fit from the top. */
 function addFound(offerId) {
-	const offer = chatNow()?.turns.flatMap((t) => t.offers || []).find((o) => o.id === offerId);
+	const offer = offerOf(offerId);
 	if (!offer) return;
 	const { had, ticked, room } = listOf(offer);
 	const pick = ticked.size ? [...ticked] : (offer.found || []).filter((id) => !had.has(id) && mayAsk(state.notes.find((n) => n.id === id))).slice(0, room);
@@ -382,6 +511,9 @@ const DO = {
 	},
 	empty: () => askForever("Empty the Trash?", trashedChats(all).map((c) => c.id)),
 	copy: copyCode,
+	lost: () => findLost(),
+	"week-lost": () => findLost(new Set((lastWeek()?.cards || []).map((n) => n.id))),
+	"week-skip": skipWeek,
 	new: () => openIn(NEW),
 	close: () => close(),
 	poke: () => pokeOrbit(panel.querySelector(".orbit-chat__me")),
@@ -430,6 +562,10 @@ function build() {
 		if (b?.dataset.reply) return send(b.dataset.reply);
 		if (b?.dataset.act) return act(b);
 		if (b?.dataset.add) return addFound(b.dataset.add);
+		if (b?.dataset.keep) return keepAnswer(b);
+		if (b?.dataset.home) return putHome(b);
+		if (b?.dataset.day) return otherDay(b);
+		if (b?.dataset.choose) return chooseIndexes(state.notes.filter((n) => n.id === b.dataset.choose));
 		if (b?.dataset.more) {
 			opened.add(b.dataset.more);
 			return paint({ stay: true });
@@ -450,7 +586,7 @@ function build() {
 	panel.addEventListener("change", (e) => {
 		const { tick, offer } = e.target.dataset;
 		if (!tick) return;
-		const picked = ticks.get(offer) || new Set();
+		const picked = new Set(ticks.get(offer) || (offerOf(offer)?.do === "gather" ? offerOf(offer).found : []));
 		if (e.target.checked) picked.add(tick);
 		else picked.delete(tick);
 		ticks.set(offer, picked);
@@ -499,6 +635,8 @@ function build() {
 		clearTimeout(typing);
 		typing = setTimeout(() => part === "pick" && paintWall(), 120);
 	});
+	// A card that got its Index in a sheet shows it here.
+	document.addEventListener("sheet:closed", () => !panel.hidden && part === "talk" && paint({ stay: true }));
 	document.addEventListener("pointerdown", outside, true);
 	window.addEventListener("hashchange", close);
 	window.addEventListener("sy-settings-synced", async (e) => {
@@ -537,7 +675,7 @@ export function leavePage() {
 export async function openChat({ cardId = "", onToggle: toggle } = {}) {
 	if (!panel) build();
 	if (toggle) onToggle = toggle;
-	await readChats();
+	await Promise.all([readChats(), readWeek()]);
 	if (cardId) {
 		current = NEW;
 		drafts.set(NEW, { text: draftOf(NEW).text, cards: [cardId] });

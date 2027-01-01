@@ -38,7 +38,7 @@ function cleanTurn(t) {
 	const cards = who === "me" ? ids(t.cards) : [];
 	const offers = who === "orbit" ? cleanOffers(t.offers) : [];
 	const replies = who === "orbit" ? cleanReplies(t.replies) : [];
-	return text || cards.length ? { id: t.id, who, text, at: t.at, ...(cards.length ? { cards } : {}), ...(offers.length ? { offers } : {}), ...(replies.length ? { replies } : {}) } : null;
+	return text || cards.length ? { id: t.id, who, text, at: t.at, ...(cards.length ? { cards } : {}), ...(offers.length ? { offers } : {}), ...(replies.length ? { replies } : {}), ...(who === "orbit" && typeof t.kept === "string" && t.kept ? { kept: t.kept } : {}) } : null;
 }
 
 function cleanChat(c) {
@@ -137,6 +137,20 @@ export function emptyOldChats(all, now = Date.now()) {
 /** The chats with one of Orbit's offers changed (taken, or taken back). */
 export const changeOffer = (all, chatId, offerId, change, at = new Date().toISOString()) =>
 	changeChat(all, chatId, (c) => ({ ...c, changedAt: at, turns: c.turns.map((t) => (t.offers?.some((o) => o.id === offerId) ? { ...t, offers: t.offers.map((o) => (o.id === offerId ? { ...o, ...change } : o)) } : t)) }));
+
+/** The chats with an answer marked as kept in the note `noteId`. */
+export const markKept = (all, chatId, turnId, noteId, at = new Date().toISOString()) =>
+	changeChat(all, chatId, (c) => ({ ...c, changedAt: at, turns: c.turns.map((t) => (t.id === turnId ? { ...t, kept: noteId } : t)) }));
+
+/**
+ * An answer as a note: { title, body }. Its title is the question, or the chat's name when
+ * the question was only a word or two ("Yes"). `links` are the short IDs of the cards it read.
+ */
+export function answerNote(chat, turnId, links) {
+	const i = chat.turns.findIndex((t) => t.id === turnId);
+	const asked = chat.turns.slice(0, i).findLast((t) => t.who === "me")?.text.replace(/\s+/g, " ").trim() || "";
+	return { title: asked.length > 12 ? asked.slice(0, 200) : chat.title, body: [chat.turns[i].text, links.length && `Cards used: ${links.map((id) => `[[${id}]]`).join(", ")}`].filter(Boolean).join("\n\n") };
+}
 
 /** The chats without `id` for good, with a mark so another device drops it too. */
 export function deleteChat(all, id, at = new Date().toISOString()) {

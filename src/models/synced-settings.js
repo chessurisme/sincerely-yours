@@ -38,6 +38,8 @@ export const SYNCED_KEYS = new Set([
 	"homeBackgrounds",
 	// Orbit's look (models/orbit.js)
 	"orbit",
+	// When its weekly look back was last shown, so one device is enough (models/orbit-week.js)
+	"orbitWeek",
 ]);
 
 // Settings where the newer copy would lose something: two devices' copies are put together instead.

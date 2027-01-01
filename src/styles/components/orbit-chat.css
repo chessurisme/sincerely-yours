@@ -104,6 +104,10 @@
 	color: var(--gray);
 }
 
+.orbit-chat__hello .orbit-btn {
+	margin-top: var(--sp-md);
+}
+
 /* Messages */
 .orbit-chat__talk {
 	display: flex;

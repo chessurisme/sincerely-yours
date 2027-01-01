@@ -323,3 +323,113 @@ test("Ask Orbit has Same Space's place on an open card; Same Space is small besi
 	await expect(page.locator("#reader-space .reader__space-btn")).toBeVisible();
 	await expect(page.getByRole("button", { name: "Ask Orbit" })).toHaveCount(0);
 });
+
+const stored = (page, store, key) => page.evaluate(([store, key]) => new Promise((done) => { const r = indexedDB.open("sincerely-yours"); r.onsuccess = () => { const q = r.result.transaction(store).objectStore(store).get(key); q.onsuccess = () => { r.result.close(); done(q.result?.value ?? q.result); }; }; }), [store, key]);
+const indexNames = async (page) => ((await stored(page, "settings", "indexes")) || []).map((x) => `${x.name}: ${x.entries.length}`).sort();
+
+test("lost cards get a home with no message sent: the Index that fits, or one picked", async ({ page }) => {
+	const asked = await open(page);
+	const entry = (n) => ({ kind: "note", id: `eeee${n}-0000-4000-8000-000000000001`, addedAt: at });
+	await settings(page, {
+		notes: [1000, 1001, 1002].map((n) => card(`eeee${n}-0000-4000-8000-000000000001`, { title: `Tea ${n}`, body: "Leaves.", tags: ["tea"] })),
+		settings: [["indexes", [{ id: "ix-tea", name: "Tea shelf", createdAt: at, updatedAt: at, entries: [entry(1000), entry(1001)] }]]],
+	});
+	await page.reload();
+	await face(page).click();
+	const panel = chat(page);
+	await panel.getByRole("button", { name: "Find lost cards" }).click();
+	// Tea 1002, the trip and the adobo; the private and the blocked card are never named.
+	await expect(panel.getByText("3 cards in no Index")).toBeVisible();
+	await expect(panel.locator(".orbit-found__row")).toHaveCount(3);
+	expect((await new AxeBuilder({ page }).include("#orbit-chat").analyze()).violations).toEqual([]);
+	await panel.getByRole("button", { name: "Put in Tea shelf: Tea 1002" }).click();
+	await expect(panel.getByText("2 cards in no Index")).toBeVisible();
+	await expect(panel.getByText("In Tea shelf")).toBeVisible();
+	await expect.poll(() => indexNames(page)).toEqual(["Tea shelf: 3"]);
+	await page.getByRole("button", { name: "Undo" }).click();
+	await expect(panel.getByText("3 cards in no Index")).toBeVisible();
+	await expect.poll(() => indexNames(page)).toEqual(["Tea shelf: 2"]);
+	await panel.getByRole("button", { name: "Pick an Index for Lola's adobo" }).click();
+	await page.locator(".index-pick__row").filter({ hasText: "Tea shelf" }).click();
+	await page.getByRole("button", { name: "Done", exact: true }).click();
+	await expect(panel.getByText("2 cards in no Index")).toBeVisible();
+	await expect(panel).toBeVisible();
+	expect(asked).toHaveLength(0);
+});
+
+test("an Index from a chat holds the cards left ticked, and can be undone", async ({ page }) => {
+	await open(page, { answer: { status: 200, json: { answer: "Getting your stew cards together.", actions: [{ do: "gather", cards: [], title: "Stews", text: "", words: "bay leaf" }], replies: [], notes: [] } } });
+	await settings(page, { notes: Array.from({ length: 9 }, (_, i) => card(`eeee${1000 + i}-0000-4000-8000-000000000001`, { title: `Stew ${i}`, body: "A bay leaf goes in.", tags: i === 8 ? ["private"] : [] })) });
+	await page.reload();
+	await face(page).click();
+	const panel = chat(page);
+	await panel.getByRole("textbox", { name: "Message to Orbit" }).fill("Put my stew cards together");
+	await panel.getByRole("button", { name: "Send" }).click();
+	await expect(panel.getByRole("button", { name: "Make Index with 9 cards" })).toBeVisible();
+	expect((await new AxeBuilder({ page }).include("#orbit-chat").analyze()).violations).toEqual([]);
+	expect(await indexNames(page)).toEqual([]);
+	await panel.getByRole("button", { name: "Show 4 more" }).click();
+	await panel.getByRole("checkbox", { name: "Pick Lola's adobo" }).uncheck();
+	await panel.getByRole("button", { name: "Make Index with 8 cards" }).click();
+	await expect(panel.getByText("Added to the Index")).toBeVisible();
+	await expect(panel.locator(".orbit-found__row")).toHaveCount(8);
+	await expect.poll(() => indexNames(page)).toEqual(["Stews: 8"]);
+	await page.getByRole("button", { name: "Undo" }).click();
+	await expect(panel.getByRole("button", { name: "Make Index with 8 cards" })).toBeVisible();
+	await expect.poll(() => indexNames(page)).toEqual([]);
+});
+
+test("a card comes back on the day asked for, or another one picked", async ({ page }) => {
+	const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+	await open(page, { answer: { status: 200, json: { answer: "Ready.", actions: [{ do: "back", cards: [1], title: "", text: "", words: day(3) }], replies: [], notes: [] } } });
+	await face(page).click();
+	const panel = chat(page);
+	await panel.getByRole("textbox", { name: "Message to Orbit" }).fill("Show me this in three days aaaa1111");
+	await panel.getByRole("button", { name: "Send" }).click();
+	await panel.getByRole("button", { name: "Other day" }).click();
+	await page.getByPlaceholder("Dec 25, or tomorrow").fill("tomorrow");
+	await page.getByPlaceholder("Dec 25, or tomorrow").press("Enter");
+	await expect(panel).toBeVisible();
+	await panel.getByRole("button", { name: "Set the day" }).click();
+	await expect(panel.getByText("Day set")).toBeVisible();
+	await expect.poll(async () => (await stored(page, "notes", CARDS[0].id)).backOn).toBe(day(1));
+});
+
+test("one tap keeps an answer as a note that links its cards", async ({ page }) => {
+	await open(page);
+	await face(page).click();
+	const panel = chat(page);
+	await panel.getByRole("textbox", { name: "Message to Orbit" }).fill("What is left? aaaa1111");
+	await panel.getByRole("button", { name: "Send" }).click();
+	await panel.getByRole("button", { name: "Keep as a note" }).click();
+	await expect(panel.getByText("Kept as a note")).toBeVisible();
+	expect((await new AxeBuilder({ page }).include("#orbit-chat").analyze()).violations).toEqual([]);
+	await panel.getByRole("button", { name: "Open", exact: true }).click();
+	await expect(page).toHaveURL(/#\/note\//);
+	const id = page.url().split("note/")[1];
+	expect(await stored(page, "notes", id)).toMatchObject({ title: "What is left? aaaa1111", body: "Book the bus.\n- It is the one box left\n\nCards used: [[aaaa1111]]" });
+});
+
+test("once a week a new chat starts with a look back, until it is skipped", async ({ page }) => {
+	const asked = await open(page);
+	const now = new Date().toISOString();
+	await settings(page, { notes: [1, 2].map((n) => card(`ffff100${n}-0000-4000-8000-000000000001`, { title: `New tea ${n}`, tags: ["tea"], createdAt: now, updatedAt: now })) });
+	await page.reload();
+	await face(page).click();
+	const panel = chat(page);
+	await expect(panel.getByText("2 cards saved")).toBeVisible();
+	await expect(panel.getByText("2 of them are tagged tea.")).toBeVisible();
+	expect((await new AxeBuilder({ page }).include("#orbit-chat").analyze()).violations).toEqual([]);
+	await panel.getByRole("button", { name: "Give them a home" }).click();
+	await expect(panel.locator(".orbit-found__row")).toHaveCount(2);
+	await panel.getByRole("button", { name: "New chat" }).click();
+	await panel.getByRole("button", { name: "Skip" }).click();
+	await expect(panel.getByText("2 cards saved")).toBeHidden();
+	await expect.poll(async () => (await stored(page, "settings", "orbitWeek"))?.skipped).toBe(true);
+	await page.reload();
+	await face(page).click();
+	await panel.getByRole("button", { name: "New chat" }).click();
+	await expect(panel.getByRole("button", { name: "Find lost cards" })).toBeVisible();
+	await expect(panel.getByText("2 cards saved")).toBeHidden();
+	expect(asked).toHaveLength(0);
+});

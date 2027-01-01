@@ -5,12 +5,13 @@ import "../../styles/components/orbit-chat.css";
 import { chatCards, daysLeft, keptChats, MAX_QUESTION, openChat, talkedAt, trashedChats } from "../../models/orbit-chats.js";
 import { shortName } from "../../models/on-this-day.js";
 import { orbitName } from "../../models/orbit-on.js";
+import { looseCards } from "../../models/orbit-homes.js";
 import { mayAsk } from "../../models/orbit-words.js";
 import { state } from "../../models/state.js";
 import { dayShortLabel } from "../../utils/dates.js";
 import { clockTime } from "../../utils/format.js";
 import { tileEl } from "../cards/card.js";
-import { answerEl, button, el, icon, offerEl, repliesEl } from "./pieces.js";
+import { answerEl, button, el, icon, keepEl, offerEl, repliesEl, weekEl } from "./pieces.js";
 
 /** The frame, hidden until it is opened. */
 export function buildChat() {
@@ -112,6 +113,8 @@ function turnEl(t, { fresh = false, titles = [], last = false, list } = {}) {
 	if (t.cards?.length) row.append(cardsRow(t.cards));
 	if (t.text) row.append(t.who === "me" ? el("p", "orbit-chat__said", t.text) : answerEl(t.text, { titles, fresh }));
 	for (const o of t.offers || []) row.append(offerEl(o, list(o)));
+	// A box under it is its own thing to keep, and a question of Orbit's is not an answer.
+	if (t.who === "orbit" && !t.offers?.length && !t.replies?.length) row.append(keepEl(t));
 	if (last && t.replies?.length) row.append(repliesEl(t.replies));
 	return row;
 }
@@ -126,14 +129,22 @@ function notesEl(notes) {
 	return box;
 }
 
+/** A new chat: what to do, and what the app can do by itself, with no message of the day used. */
+function helloEl() {
+	const box = el("div", "orbit-chat__hello");
+	box.append(el("p", "", `Tap + to add cards and ask about them, or ask ${orbitName()} to find one.`));
+	if (looseCards().length) box.append(button("Find lost cards", { glyph: "list-tree", data: { do: "lost" } }));
+	return box;
+}
+
 const SHOWN = 30; // messages drawn at a time: a chat of hundreds would take seconds
 
 /**
  * The messages, the newest ones; `pages` is how many times older ones were asked for, `older` whether that is why it is drawn now. `chat` is null for a new one; `pending` is the question being answered
  * ({ text, cards }); `trouble` is { text, signIn } when it could not be. `fresh` is the ID of an
- * answer that just came; `stay`: only a box in it changed, so it stays where it is.
+ * answer that just came; `week`, the weekly look back when it is time for it; `stay`: only a box in it changed, so it stays where it is.
  */
-export function paintTalk(panel, { chat, pending, trouble, pages = 0, older = false, fresh = "", stay = false, list }) {
+export function paintTalk(panel, { chat, pending, trouble, pages = 0, older = false, fresh = "", stay = false, list, week = null }) {
 	const talk = panel.querySelector(".orbit-chat__talk");
 	const wasOpen = !!talk.querySelector(".orbit-chat__notes")?.open;
 	const parts = [];
@@ -149,7 +160,7 @@ export function paintTalk(panel, { chat, pending, trouble, pages = 0, older = fa
 	const titles = chatCards(chat).map(noteOf).filter(mayAsk).map((n) => n.title || n.article?.title || "");
 	parts.push(...turns.map((t, i) => turnEl(t, { fresh: t.id === fresh, titles, last: i === turns.length - 1 && !pending, list })));
 	if (pending) parts.push(turnEl({ who: "me", ...pending }));
-	if (!chat && !pending) parts.push(el("p", "orbit-chat__hello", `Tap + to add cards and ask about them, or ask ${orbitName()} to find one.`));
+	if (!chat && !pending) parts.push(...(week ? [weekEl(week)] : []), helloEl());
 	if (trouble) {
 		const t = el("div", "orbit-chat__trouble");
 		t.setAttribute("role", "alert");
@@ -170,6 +181,7 @@ export function paintTalk(panel, { chat, pending, trouble, pages = 0, older = fa
 	requestAnimationFrame(() => {
 		// Older ones came in above: what was being read stays where it is.
 		if (older) return (talk.scrollTop = talk.scrollHeight - below);
+		if (!chat && !pending && !trouble) return (talk.scrollTop = 0);
 		const end = talk.lastElementChild;
 		if (end?.matches(".orbit-chat__turn--orbit")) talk.scrollTop += end.getBoundingClientRect().top - talk.getBoundingClientRect().top - 12; // not scrollIntoView: it moves the whole window too
 		else talk.scrollTop = talk.scrollHeight;
