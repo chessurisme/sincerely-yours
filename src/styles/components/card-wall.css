@@ -32,12 +32,22 @@
 	translate: none;
 	cursor: grab;
 }
-.cv-wall .card {
-	box-shadow: inset 0 0 0 1px var(--line);
-}
+/* The same faces as on Cards (home/thread.css): its edge and shadow, its small words, cut at 4:3 and fading out. */
 .cv-wall .card:not(.card--image, .card--gallery, .card--palette, .card--attachments, .card--showcase) {
-	max-height: 200px;
+	max-height: calc(var(--card-w) * 4 / 3);
 	overflow: hidden;
+}
+.cv-wall .card__body {
+	font-size: var(--fs-subheading);
+}
+.cv-wall .card--clipped::after {
+	content: "";
+	position: absolute;
+	inset: auto 0 0;
+	height: 56px;
+	background: linear-gradient(to bottom, transparent, var(--white));
+	border-radius: 0 0 calc(var(--r-card) - 2px) calc(var(--r-card) - 2px);
+	pointer-events: none;
 }
 .cv-wall .tile:focus-visible {
 	outline: none;

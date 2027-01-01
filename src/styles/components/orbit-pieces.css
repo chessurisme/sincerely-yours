@@ -153,12 +153,17 @@
 	color: var(--co-ink);
 }
 .orbit-code {
-	overflow: hidden;
+	overflow: clip; /* not hidden: its head has to stick to the chat's top */
 	border-radius: 12px;
 	background: var(--sand);
 	box-shadow: inset 0 0 0 1px var(--line);
 }
+/* Copy stays in reach while long code is scrolled. */
 .orbit-code__head {
+	position: sticky;
+	top: calc(-1 * var(--sp-md)); /* past the chat's own padding */
+	z-index: 1;
+	background: linear-gradient(var(--sand), var(--sand)), var(--white);
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -221,10 +226,7 @@
 	color: var(--black);
 }
 .orbit-box__text {
-	max-height: 220px;
 	margin-top: 6px;
-	overflow-y: auto;
-	overscroll-behavior: contain;
 }
 .orbit-box__cards {
 	margin-top: 6px;
@@ -339,17 +341,36 @@
 	flex: none;
 	color: var(--teal);
 }
-.orbit-chat__keep {
+/* Under an answer: icons only. */
+.orbit-chat__acts {
 	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 4px;
-	margin: 4px 0 0 -8px;
+	margin: 4px 0 0 -12px;
 	white-space: normal;
 }
-.orbit-chat__alone {
-	margin-left: 0;
+.orbit-chat .orbit-chat__acts .iconbtn {
+	color: var(--gray);
+	background: none;
 }
-.orbit-chat__keep .orbit-box__done {
-	padding-left: 8px;
+.orbit-chat .iconbtn[data-heart][aria-pressed="true"] {
+	color: var(--red);
+	background: none;
+}
+[data-heart][aria-pressed="true"] .icon {
+	fill: currentColor;
+}
+@media (hover: hover) {
+	.orbit-chat .orbit-chat__acts .iconbtn:hover {
+		background: var(--menu-active);
+	}
+}
+
+/* A long piece: the start of it, until more is asked for. */
+.orbit-fold.is-short .orbit-fold__part {
+	max-height: 9em;
+	overflow: hidden;
+	-webkit-mask: linear-gradient(#000 55%, transparent);
+	mask: linear-gradient(#000 55%, transparent);
+}
+.orbit-fold > .orbit-btn {
+	margin-left: -8px;
 }

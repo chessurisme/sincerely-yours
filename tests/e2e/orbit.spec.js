@@ -118,7 +118,7 @@ test("a chat can be deleted from the list, and brought back", async ({ page }) =
 	await face(page).click();
 	const panel = chat(page);
 	for (const words of ["First subject", "Second subject"]) {
-		await panel.getByRole("button", { name: "New chat" }).click();
+		await panel.getByRole("button", { name: "New chat", exact: true }).click();
 		await panel.getByRole("textbox", { name: "Message to Orbit" }).fill(words);
 		await panel.getByRole("button", { name: "Send" }).click();
 		await expect(panel.locator(".orbit-chat__turn--orbit")).toHaveCount(1);
@@ -247,7 +247,7 @@ test("an answer's pieces: code to copy, a callout, a note to save, quick replies
 	await panel.getByRole("button", { name: "Send" }).click();
 	await expect(panel.locator("em").first()).toHaveText("Trip to Baguio");
 	await expect(panel.locator(".orbit-code code")).toHaveText("let bus = 1;");
-	await expect(panel.getByRole("button", { name: "Copy" })).toBeVisible();
+	await expect(panel.getByRole("button", { name: "Copy", exact: true })).toBeVisible();
 	await expect(panel.locator(".orbit-callout")).toContainText("Go early");
 	await settle(page);
 	expect((await new AxeBuilder({ page }).include("#orbit-chat").analyze()).violations).toEqual([]);
@@ -410,7 +410,7 @@ test("plain asks are answered on the device, and the AI can be asked instead", a
 	};
 	await say("Find my adobo cards");
 	await expect(panel.getByText("1 card found")).toBeVisible();
-	await expect(panel.getByText("Answered on this device")).toBeVisible();
+	await expect(panel.getByRole("button", { name: "Ask the AI instead" })).toBeVisible();
 	expect((await new AxeBuilder({ page }).include("#orbit-chat").analyze()).violations).toEqual([]);
 	// A change still waits for its button.
 	await say("tag aaaa1111 as travel");
@@ -421,10 +421,12 @@ test("plain asks are answered on the device, and the AI can be asked instead", a
 	await say("what is left?");
 	await expect(panel.getByText("1 of 2 left in")).toBeVisible();
 	expect(asked).toHaveLength(0);
-	await panel.getByRole("button", { name: "Ask the AI instead" }).click();
+	await panel.getByRole("button", { name: "Ask the AI instead" }).last().click();
 	await expect(panel.getByText("It is the one box left")).toBeVisible();
 	expect(asked).toHaveLength(1);
 	expect(asked[0].body).toMatchObject({ question: "what is left?", cards: [{ title: "Trip to Baguio" }] });
+	// What the AI answered doesn't offer to ask it.
+	await expect(panel.locator(".orbit-chat__acts").last().getByRole("button")).toHaveCount(5);
 	// Nothing found here: the AI may know other words for it.
 	await say("find my coffee cards");
 	await expect.poll(() => asked.length).toBe(2);
@@ -452,10 +454,10 @@ test("one tap keeps an answer as a note that links its cards", async ({ page }) 
 	const panel = chat(page);
 	await panel.getByRole("textbox", { name: "Message to Orbit" }).fill("What should I do first? aaaa1111");
 	await panel.getByRole("button", { name: "Send" }).click();
-	await panel.getByRole("button", { name: "Keep as a note" }).click();
-	await expect(panel.getByText("Kept as a note")).toBeVisible();
+	await panel.getByRole("button", { name: "Save as a note" }).click();
+	await expect(panel.getByRole("button", { name: "Open its note" })).toBeVisible();
 	expect((await new AxeBuilder({ page }).include("#orbit-chat").analyze()).violations).toEqual([]);
-	await panel.getByRole("button", { name: "Open", exact: true }).click();
+	await panel.getByRole("button", { name: "Open its note" }).click();
 	await expect(page).toHaveURL(/#\/note\//);
 	const id = page.url().split("note/")[1];
 	expect(await stored(page, "notes", id)).toMatchObject({ title: "What should I do first? aaaa1111", body: "Book the bus.\n- It is the one box left\n\nCards used: [[aaaa1111]]" });
@@ -473,13 +475,13 @@ test("once a week a new chat starts with a look back, until it is skipped", asyn
 	expect((await new AxeBuilder({ page }).include("#orbit-chat").analyze()).violations).toEqual([]);
 	await panel.getByRole("button", { name: "Give them a home" }).click();
 	await expect(panel.locator(".orbit-found__row")).toHaveCount(2);
-	await panel.getByRole("button", { name: "New chat" }).click();
+	await panel.getByRole("button", { name: "New chat", exact: true }).click();
 	await panel.getByRole("button", { name: "Skip" }).click();
 	await expect(panel.getByText("2 cards saved")).toBeHidden();
 	await expect.poll(async () => (await stored(page, "settings", "orbitWeek"))?.skipped).toBe(true);
 	await page.reload();
 	await face(page).click();
-	await panel.getByRole("button", { name: "New chat" }).click();
+	await panel.getByRole("button", { name: "New chat", exact: true }).click();
 	await expect(panel.getByRole("button", { name: "Find lost cards" })).toBeVisible();
 	await expect(panel.getByText("2 cards saved")).toBeHidden();
 	expect(asked).toHaveLength(0);
@@ -538,7 +540,7 @@ test("old messages have their day, the newest is one tap away, and a chat can be
 	await expect(panel.locator(".orbit-chat__day")).toHaveText(["Yesterday", "Today"]);
 	await expect(panel.locator(".orbit-chat__mood")).toHaveText("Chat one");
 	await panel.getByRole("button", { name: "Go to the newest message" }).click();
-	await expect(panel.getByRole("button", { name: "Keep as a note" })).toBeInViewport();
+	await expect(panel.getByRole("button", { name: "Save as a note" })).toBeInViewport();
 	await expect(panel.getByRole("button", { name: "Go to the newest message" })).toBeHidden();
 	await panel.getByRole("button", { name: "All chats" }).click();
 	expect((await new AxeBuilder({ page }).include("#orbit-chat").analyze()).violations).toEqual([]);
@@ -546,4 +548,111 @@ test("old messages have their day, the newest is one tap away, and a chat can be
 	await expect(panel.locator(".orbit-chat__row:visible")).toHaveCount(1);
 	await panel.getByRole("searchbox", { name: "Find a chat" }).fill("zzz");
 	await expect(panel.getByText("No chat says that.")).toBeVisible();
+});
+
+test("an answer can be given a heart, and found again in the list of hearts", async ({ page }) => {
+	await open(page);
+	const at = new Date().toISOString();
+	const turns = Array.from({ length: 80 }, (_, i) => ({ id: `t${i}`, who: i % 2 ? "orbit" : "me", text: i === 1 ? "**Oolong** is best" : `Words ${i}`, at }));
+	await settings(page, { settings: [["orbitChats", { chats: [{ id: "one", changedAt: at, title: "Teas", notes: [], turns }], gone: {} }]] });
+	await page.reload();
+	await face(page).click();
+	const panel = chat(page);
+	await panel.getByRole("button", { name: "Show older messages" }).click();
+	await panel.getByRole("button", { name: "Show older messages" }).click();
+	await panel.getByRole("button", { name: "Heart", exact: true }).first().click();
+	await expect(panel.getByRole("button", { name: "Take the heart off" })).toHaveAttribute("aria-pressed", "true");
+	await page.reload();
+	await face(page).click();
+	await panel.getByRole("button", { name: "All chats" }).click();
+	await panel.getByRole("button", { name: "Hearts (1)" }).click();
+	await expect(panel.getByText("Oolong is best")).toBeVisible();
+	expect((await new AxeBuilder({ page }).include("#orbit-chat").analyze()).violations).toEqual([]);
+	// A tap goes to it, far back in its chat.
+	await panel.getByText("Oolong is best").click();
+	await expect(panel.locator('.orbit-chat__turn[data-turn="t1"]')).toBeInViewport();
+	await panel.getByRole("button", { name: "All chats" }).click();
+	await panel.getByRole("button", { name: "Hearts (1)" }).click();
+	await panel.getByRole("button", { name: "Take the heart off" }).click();
+	await expect(panel.getByText("No hearts yet")).toBeVisible();
+});
+
+test("a reply carries the answer it is about, here or in a new chat", async ({ page }) => {
+	const asked = await open(page);
+	await face(page).click();
+	const panel = chat(page);
+	const box = panel.getByRole("textbox", { name: "Message to Orbit" });
+	await box.fill("Plan it");
+	await panel.getByRole("button", { name: "Send" }).click();
+	await panel.getByRole("button", { name: "Reply", exact: true }).click();
+	await expect(box).toBeFocused();
+	await expect(panel.locator(".orbit-chat__quoting")).toContainText("Book the bus.");
+	// Even an ask it knows by itself is about the answer now.
+	await box.fill("summarize this");
+	await panel.getByRole("button", { name: "Send" }).click();
+	await expect.poll(() => asked.length).toBe(2);
+	expect(asked[1].body).toMatchObject({ question: "summarize this", about: "Book the bus.\n- It is the one box left" });
+	await expect(panel.locator(".orbit-chat__quoting")).toBeHidden();
+	await expect(panel.locator(".orbit-chat__quote")).toContainText("Book the bus.");
+	await panel.getByRole("button", { name: "New chat with this answer" }).last().click();
+	await expect(panel.locator(".orbit-chat__turn")).toHaveCount(0);
+	await expect(panel.locator(".orbit-chat__quoting")).toBeVisible();
+	await box.fill("Go on");
+	await panel.getByRole("button", { name: "Send" }).click();
+	await expect.poll(() => asked.length).toBe(3);
+	expect(asked[2].body).toMatchObject({ turns: [], about: "Book the bus.\n- It is the one box left" });
+});
+
+test("long pieces can be made short, Copy stays with long code, and the chat can fill the screen", async ({ page }, info) => {
+	const code = Array.from({ length: 90 }, (_, i) => `line ${i}`).join("\n");
+	const text = Array.from({ length: 14 }, (_, i) => `Step ${i}`).join("\n");
+	await open(page, { answer: { status: 200, json: { answer: `${text.replace(/^/gm, "- ")}\n\n\`\`\`js\n${code}\n\`\`\``, actions: [{ do: "create", cards: [], title: "Steps", text, words: "" }], replies: [], notes: [] } } });
+	await face(page).click();
+	const panel = chat(page);
+	await panel.getByRole("textbox", { name: "Message to Orbit" }).fill("Plan it");
+	await panel.getByRole("button", { name: "Send" }).click();
+	const list = panel.locator(".orbit-chat__answer > .orbit-fold");
+	const tall = async (l) => (await l.boundingBox()).height;
+	const before = await tall(list);
+	await list.getByRole("button", { name: "Show less" }).click();
+	expect(await tall(list)).toBeLessThan(before - 100);
+	// The note to save begins short; code is never cut.
+	await expect(panel.locator(".orbit-box").getByRole("button", { name: "Show more" })).toBeVisible();
+	await expect(panel.locator(".orbit-code").getByRole("button", { name: /^Show/ })).toHaveCount(0);
+	await panel.locator(".orbit-chat__talk").evaluate((t) => { t.scrollTop = t.querySelector(".orbit-code").offsetTop + 900; });
+	await expect(panel.locator(".orbit-code__copy")).toBeInViewport({ ratio: 1 });
+	const full = panel.getByRole("button", { name: "Full screen" });
+	if (info.project.name === "phone") return expect(full).toBeHidden();
+	await full.click();
+	await expect.poll(() => panel.boundingBox()).toEqual({ x: 0, y: 0, width: 1422, height: 800 });
+	expect((await new AxeBuilder({ page }).include("#orbit-chat").analyze()).violations).toEqual([]);
+	await page.keyboard.press("Escape");
+	await expect(panel).toBeVisible();
+	await expect.poll(async () => (await panel.boundingBox()).width).toBe(400);
+});
+
+test("Orbit gets the pictures inside an article, from sites that don't share them with a page", async ({ page }) => {
+	const asked = await open(page);
+	const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+	const files = [];
+	await page.route("**/api/article", (route) => {
+		const { url, mode } = route.request().postDataJSON();
+		files.push(`${mode} ${url}`);
+		return url.endsWith("gone.png") ? route.fulfill({ status: 404, json: {} }) : route.fulfill({ contentType: "image/png", body: png });
+	});
+	const at = "2026-12-20T08:00:00.000Z";
+	const article = { url: "https://news.test/tea", link: "https://news.test/tea", title: "All about tea", source: "news.test", type: "article", status: "ok" };
+	await settings(page, { notes: [{ id: "art11111-0000-4000-8000-000000000001", title: "", body: "Hello\n\n![Gone](https://news.test/gone.png)\n\n![A cup](https://news.test/cup.png)\n\nBye", createdAt: at, updatedAt: at, dayKey: "2026-12-20", tags: [], article }] });
+	await page.reload();
+	await face(page).click();
+	const box = chat(page).getByRole("textbox", { name: "Message to Orbit" });
+	await box.fill("What color is the cup? art11111");
+	await chat(page).getByRole("button", { name: "Send" }).click();
+	await expect.poll(() => asked.length).toBe(1);
+	expect(files).toEqual(["file https://news.test/gone.png", "file https://news.test/cup.png"]);
+	expect(asked[0].body.pictures).toHaveLength(1);
+	expect(asked[0].body.pictures[0]).toMatch(/^data:image\/jpeg;base64,/);
+	expect(asked[0].body.pictureCards).toEqual([1]);
+	expect(asked[0].body.cards[0].text).toContain("[Picture 1: A cup]");
+	expect(asked[0].body.cards[0].text).toContain("[A picture you were not given: Gone]");
 });

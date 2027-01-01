@@ -14,7 +14,7 @@ import { pictureSources } from "./space.js";
 import { canvasPictures, canvasWords } from "./words-for-ai.js";
 
 const MAX_WORDS = 12000; // of one card, the same as api/_chat.js takes
-const MAX_PICTURES = 6; // at once, for all the cards together
+export const MAX_PICTURES = 6; // at once, for all the cards together
 
 /** Whether a card may be picked at all. */
 export const mayAsk = (n) => !!n && !n.aiLocked && !isPrivate(n);
@@ -39,13 +39,20 @@ function factsOf(a) {
 	];
 }
 
-/** { title, kind, text } for one card. Checklists keep their ticks and tables their columns, so "what is left?" has an answer. */
-export function cardForOrbit(n) {
+/** A text with each `![alt](source)` in it as a note of which picture stands there. `sent`: Map(source → its numbers among the pictures sent). */
+const markPictures = (text, sent) =>
+	text.replace(/!\[([^\]]*)\]\(\s*<?([^)\s>]+)[^)]*\)/g, (_, alt, src) => {
+		const number = sent.get(src.replace(/\\([!-/:-@[-`{-~])/g, "$1"));
+		return `[${number ? `Picture ${number}` : "A picture you were not given"}${alt.trim() ? `: ${alt.trim()}` : ""}]`;
+	});
+
+/** { title, kind, text } for one card. Checklists keep their ticks and tables their columns, so "what is left?" has an answer. `sent`: as for markPictures. */
+export function cardForOrbit(n, sent = new Map()) {
 	const a = n.article;
 	const text = [
 		line("Saved", typeof n.createdAt === "string" ? n.createdAt.slice(0, 10) : ""),
 		...(a ? factsOf(a) : [line("Summary", n.summary)]),
-		n.canvas ? canvasWords(n.canvas) : withoutDataImages(n.body || ""),
+		n.canvas ? canvasWords(n.canvas) : markPictures(withoutDataImages(n.body || ""), sent),
 		a && isConversation(n) ? conversationMessages(n).map((m) => `${m.author || m.role || ""}: ${m.text}`).join("\n") : "",
 		n.lyrics ? `Lyrics:\n${plainLyrics(n.lyrics)}` : "",
 		notePdfMarkdown(n),
@@ -55,11 +62,12 @@ export function cardForOrbit(n) {
 	return { title: (n.title || a?.title || shortName(n) || "").slice(0, 300), kind: TYPE_LABEL[noteType(n)] || "Note", text: text.map((t) => String(t || "").trim()).filter(Boolean).join("\n").slice(0, MAX_WORDS) };
 }
 
-/** Which pictures go: each card's first, then each one's second, until there are six. */
+/** Which pictures to send, best first: each card's first, then each one's second. [{ src, card: its place in `notes` }], twice as many as go, since a site may not give one. */
 export function picturesForOrbit(notes) {
+	const most = MAX_PICTURES * 2;
 	const each = notes.map((n) => (n.canvas ? canvasPictures(n.canvas) : pictureSources(n)));
 	const out = [];
-	for (let i = 0; out.length < MAX_PICTURES && each.some((e) => i < e.length); i++) for (const e of each) if (e[i] && out.length < MAX_PICTURES && !out.includes(e[i])) out.push(e[i]);
+	for (let i = 0; out.length < most && each.some((e) => i < e.length); i++) each.forEach((e, card) => e[i] && out.length < most && !out.some((p) => p.src === e[i]) && out.push({ src: e[i], card }));
 	return out;
 }
 

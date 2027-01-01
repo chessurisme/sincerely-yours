@@ -6,16 +6,18 @@ import { offersFrom } from "../models/orbit-offers.js";
 import { logAiCall } from "../models/ai-history.js";
 import { db, uid } from "../models/db.js";
 import { chatCards, MAX_CARDS, sentTurns } from "../models/orbit-chats.js";
-import { cardForOrbit, mayAsk, picturesForOrbit } from "../models/orbit-words.js";
-import { report } from "../models/problems.js";
+import { cardForOrbit, MAX_PICTURES, mayAsk, picturesForOrbit } from "../models/orbit-words.js";
+import { noted, report } from "../models/problems.js";
 import { state } from "../models/state.js";
 import { picturesMayGo } from "./ai-gate.js";
 import { blobOf } from "./fill-card.js";
 import { getAccessToken } from "./google/auth.js";
+import { downloadFile } from "./link-cards/files.js";
 import { smallPictures } from "./link-cards/summarize.js";
 
 const REST_KEY = "orbitRest"; // until when, on this device
 const GIVE_UP = 90000; // ms: with no answer by then, the message goes back in the box
+const PICTURE_WAIT = 12000; // ms for one picture of an article
 const SHORT_WAIT = 120; // seconds: a busy minute is said, not slept through
 
 // Until the next two hours start or, once everyone's are used up, Google's next day.
@@ -35,12 +37,47 @@ async function rest(seconds) {
 	return until;
 }
 
+const fetched = new Map(); // the last pictures read from sites, so the next question doesn't wait for them again
+
+/** A picture's file, or null. Most sites don't let a page read their pictures, so an article's may come by way of the app's server. */
+async function pictureFile(src, signal) {
+	if (!src.startsWith("https:")) return blobOf(src);
+	if (fetched.has(src)) return fetched.get(src);
+	const late = new Promise((done) => AbortSignal.any([AbortSignal.timeout(PICTURE_WAIT), signal]).addEventListener("abort", () => done(null), { once: true }));
+	const blob = await Promise.race([downloadFile(src), late]).catch(noted("A picture of a card could not be read for Orbit", { part: "AI" }, null));
+	if (!blob) return null;
+	fetched.set(src, blob);
+	if (fetched.size > MAX_PICTURES * 2) fetched.delete(fetched.keys().next().value);
+	return blob;
+}
+
+/** The cards' pictures, ready to send: { pictures, of: the card (from 1) each is from, sent: Map(source → its number, "2" or "3 to 5") }. */
+async function picturesOf(notes, signal) {
+	const wanted = picturesForOrbit(notes);
+	const got = [];
+	// One that can't be had leaves its place to the next.
+	while (wanted.length && got.length < MAX_PICTURES && !signal.aborted) {
+		const some = wanted.splice(0, MAX_PICTURES - got.length);
+		const files = await Promise.all(some.map((p) => pictureFile(p.src, signal)));
+		files.forEach((file, i) => file && got.push({ ...some[i], file }));
+	}
+	const { pictures, pieces } = await smallPictures(got.map((p) => p.file));
+	const of = [];
+	const sent = new Map();
+	got.forEach((p, i) => {
+		if (!pieces[i]) return;
+		sent.set(p.src, pieces[i] > 1 ? `${of.length + 1} to ${of.length + pieces[i]}` : String(of.length + 1));
+		for (let k = 0; k < pieces[i]; k++) of.push(p.card + 1);
+	});
+	return { pictures, of, sent };
+}
+
 /**
  * Asks. `chat` is the chat so far (null for a new one), `cards` the IDs picked for this
- * message; `signal` stops it. Resolves { status: "ok", answer, offers, replies, notes } or { status: "needs_sign_in" |
+ * message, `about` the answer it replies to; `signal` stops it. Resolves { status: "ok", answer, offers, replies, notes } or { status: "needs_sign_in" |
  * "needs_age" | "offline" | "busy" | "resting" (with `until`) | "not_here" | "nokey" | "failed" }.
  */
-export async function askOrbit({ question, cards, chat, signal }) {
+export async function askOrbit({ question, about = "", cards, chat, signal }) {
 	let token;
 	try {
 		token = await getAccessToken();
@@ -54,16 +91,17 @@ export async function askOrbit({ question, cards, chat, signal }) {
 
 	// As the cards are now: one made private or blocked from the AI since it was picked stays home.
 	const notes = [...new Set([...chatCards(chat), ...cards])].map((id) => state.notes.find((n) => n.id === id)).filter(mayAsk).slice(0, MAX_CARDS);
-	const blobs = (await Promise.all(picturesForOrbit(notes).map(blobOf))).filter(Boolean);
-	const pictures = await smallPictures(blobs);
+	const { pictures, of, sent } = await picturesOf(notes, signal);
 	if (signal.aborted) return { status: "stopped" };
 	const body = {
 		type: "chat",
 		question,
+		about,
 		name: orbitName(),
 		today: new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" }),
-		cards: notes.map(cardForOrbit),
+		cards: notes.map((n) => cardForOrbit(n, sent)),
 		pictures,
+		pictureCards: of,
 		notes: chat?.notes || [],
 		turns: sentTurns(chat),
 	};

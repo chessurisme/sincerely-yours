@@ -8,6 +8,7 @@ export const CHATS_KEY = "orbitChats";
 export const MAX_CARDS = 7; // in one chat
 export const MAX_QUESTION = 2000; // characters
 const MAX_ANSWER = 8000;
+export const MAX_ABOUT = 2000; // of an answer that is replied to
 const MAX_NOTES = 20;
 const MAX_NOTE = 200;
 const SENT_TURNS = 6; // the last messages that go along with a question; the notes hold the rest
@@ -38,7 +39,8 @@ function cleanTurn(t) {
 	const cards = who === "me" ? ids(t.cards) : [];
 	const offers = who === "orbit" ? cleanOffers(t.offers) : [];
 	const replies = who === "orbit" ? cleanReplies(t.replies) : [];
-	return text || cards.length ? { id: t.id, who, text, at: t.at, ...(cards.length ? { cards } : {}), ...(offers.length ? { offers } : {}), ...(replies.length ? { replies } : {}), ...(who === "orbit" && (t.alone === "yes" || t.alone === "talk") ? { alone: t.alone } : {}), ...(who === "orbit" && typeof t.kept === "string" && t.kept ? { kept: t.kept } : {}) } : null;
+	const about = who === "me" ? str(t.about, MAX_ABOUT) : "";
+	return text || cards.length ? { id: t.id, who, text, at: t.at, ...(about ? { about } : {}), ...(who === "orbit" && time(t.hearted) ? { hearted: t.hearted } : {}), ...(cards.length ? { cards } : {}), ...(offers.length ? { offers } : {}), ...(replies.length ? { replies } : {}), ...(who === "orbit" && (t.alone === "yes" || t.alone === "talk") ? { alone: t.alone } : {}), ...(who === "orbit" && typeof t.kept === "string" && t.kept ? { kept: t.kept } : {}) } : null;
 }
 
 function cleanChat(c) {
@@ -138,18 +140,28 @@ export function emptyOldChats(all, now = Date.now()) {
 export const changeOffer = (all, chatId, offerId, change, at = new Date().toISOString()) =>
 	changeChat(all, chatId, (c) => ({ ...c, changedAt: at, turns: c.turns.map((t) => (t.offers?.some((o) => o.id === offerId) ? { ...t, offers: t.offers.map((o) => (o.id === offerId ? { ...o, ...change } : o)) } : t)) }));
 
+const changeTurn = (all, chatId, turnId, change, at) => changeChat(all, chatId, (c) => ({ ...c, changedAt: at, turns: c.turns.map((t) => (t.id === turnId ? { ...t, ...change } : t)) }));
 /** The chats with an answer marked as kept in the note `noteId`. */
-export const markKept = (all, chatId, turnId, noteId, at = new Date().toISOString()) =>
-	changeChat(all, chatId, (c) => ({ ...c, changedAt: at, turns: c.turns.map((t) => (t.id === turnId ? { ...t, kept: noteId } : t)) }));
+export const markKept = (all, chatId, turnId, noteId, at = new Date().toISOString()) => changeTurn(all, chatId, turnId, { kept: noteId }, at);
+/** The chats with a heart on an answer, or with it taken off. */
+export const heartTurn = (all, chatId, turnId, on, at = new Date().toISOString()) => changeTurn(all, chatId, turnId, { hearted: on ? at : "" }, at);
+/** Every answer with a heart, the last one given first: [{ chat, turn }]. */
+export const heartedTurns = (all) => keptChats(all).flatMap((chat) => chat.turns.filter((t) => t.hearted).map((turn) => ({ chat, turn }))).sort((a, b) => (a.turn.hearted < b.turn.hearted ? 1 : -1));
+
+/** All an answer says, its boxes too. `nameOf(id)` gives what stands for a card it found, or "" to leave it out. */
+export function wholeAnswer(turn, nameOf) {
+	const boxes = (turn.offers || []).map((o) => [o.do === "create" || o.do === "rename" ? o.title : "", o.text, (o.found || []).map(nameOf).filter(Boolean).map((n) => `- ${n}`).join("\n")].filter(Boolean).join("\n"));
+	return [turn.text, ...boxes].filter(Boolean).join("\n\n");
+}
 
 /**
  * An answer as a note: { title, body }. Its title is the question, or the chat's name when
- * the question was only a word or two ("Yes"). `links` are the short IDs of the cards it read.
+ * the question was only a word or two ("Yes"). `links` are the short IDs of the cards it read, `nameOf` as for wholeAnswer.
  */
-export function answerNote(chat, turnId, links) {
+export function answerNote(chat, turnId, links, nameOf = () => "") {
 	const i = chat.turns.findIndex((t) => t.id === turnId);
 	const asked = chat.turns.slice(0, i).findLast((t) => t.who === "me")?.text.replace(/\s+/g, " ").trim() || "";
-	return { title: asked.length > 12 ? asked.slice(0, 200) : chat.title, body: [chat.turns[i].text, links.length && `Cards used: ${links.map((id) => `[[${id}]]`).join(", ")}`].filter(Boolean).join("\n\n") };
+	return { title: asked.length > 12 ? asked.slice(0, 200) : chat.title, body: [wholeAnswer(chat.turns[i], nameOf), links.length && `Cards used: ${links.map((id) => `[[${id}]]`).join(", ")}`].filter(Boolean).join("\n\n") };
 }
 
 /** The chats without `id` for good, with a mark so another device drops it too. */

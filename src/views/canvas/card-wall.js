@@ -44,13 +44,19 @@ export function cardWall(list, cards, { picked = null } = {}) {
 	// after layout and before paint, so nothing is measured twice or seen moving.
 	const sizes = new ResizeObserver((entries) => {
 		sizes.disconnect();
+		// A card that is cut fades out at its end, as on Cards. Read before anything moves.
+		const cut = entries.map(({ target: { firstElementChild: c } }) => c.scrollHeight > c.clientHeight + 2);
 		const tall = columns.map((c) => c.offsetHeight);
 		const into = columns.map(() => []);
 		for (const { target, borderBoxSize } of entries) {
 			const i = tall[1] < tall[0] ? 1 : 0;
 			into[i].push(target);
-			tall[i] += borderBoxSize[0].blockSize;
+			const { blockSize, inlineSize } = borderBoxSize[0];
+			// A picture not read yet has no height of its own: taken as an upright photo, or the columns end up uneven.
+			const unread = [...target.querySelectorAll("img")].some((p) => !p.complete);
+			tall[i] += unread ? Math.max(blockSize, (inlineSize * 4) / 3) : blockSize;
 		}
+		entries.forEach(({ target }, i) => target.firstElementChild.classList.toggle("card--clipped", cut[i]));
 		columns.forEach((c, i) => c.append(...into[i]));
 		if (drawn < cards.length) near.observe(end);
 	});

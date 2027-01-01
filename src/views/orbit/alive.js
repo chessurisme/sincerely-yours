@@ -1,12 +1,12 @@
 // Orbit, moving: its ring always turns slowly, its eyes wander and blink, and now and
-// then it makes a move of its own (MOVES: turns around, hops, winks, sneezes…). While it thinks, its eyes
+// then it makes a move of its own (TIME: turns around, hops, hums, winks, sneezes…). While it thinks, its eyes
 // follow the mouse. One clock drives every Orbit on the page, so drawing one again (a
 // new mood, a new color) never makes its ring jump.
 import { reduceMotion } from "../media-queries.js";
-import { drawBehind, drawFace, drawFront, drawOrbit, REST, sleepZs } from "./mascot.js";
+import { drawBehind, drawFace, drawFront, drawOrbit, humNotes, REST, sleepZs } from "./mascot.js";
 
 const TAU = Math.PI * 2;
-const TIME = { turn: 2800, ring: 4200, peek: 4400, hop: 1900, wiggle: 1800, wink: 1500, nod: 1700, sneeze: 2300, dizzy: 3400, stretch: 2900 }; // how long each move takes, in ms
+const TIME = { turn: 2800, ring: 4200, peek: 4400, hop: 1900, hum: 6400, wink: 1500, nod: 1700, sneeze: 2300, dizzy: 3400, stretch: 2900 }; // how long each move takes, in ms
 // How fast the ring turns by itself, in rounds a second.
 const PACE = { wait: 1 / 12, answer: 1 / 12, think: 1 / 3, rest: 1 / 24 };
 const SMALL = 100; // px wide: under this (the button, the chat) it is drawn half as often, and nobody can tell
@@ -32,7 +32,7 @@ const sway = (t) => {
 // Each move: how far along (0 to 1) in, a pose out. `more` is extra turning for the ring,
 // always full rounds, and every tilt ends where it began, so a move starts and stops with
 // no jump. `down` is how far Orbit has sunk, `hole` how open its hole is.
-// `wide` and `tall` squash it from its foot, `side` shifts it, `tip` leans it (degrees), `alive` is for its eyes and mouth.
+// `wide` and `tall` squash it from its foot, `tip` leans it (degrees), `alive` is for its eyes and mouth, `tune` how far along the notes it hums are.
 const POSE = {
 	turn: (t) => ({ turn: TAU * soft(t), more: TAU * soft(t), ...sway(t) }),
 	ring: (t) => ({ more: TAU * 2 * soft(t), ...sway(t) }),
@@ -50,7 +50,8 @@ const POSE = {
 		const flat = Math.sin(Math.PI * t) * Math.max(0, 1 - up * 3);
 		return { down: -26 * up, wide: 1 + 0.1 * flat - 0.04 * up, tall: 1 - 0.13 * flat + 0.05 * up, mood: "answer" };
 	},
-	wiggle: (t) => ({ tip: 13 * Math.sin(TAU * 3 * t) * Math.sin(Math.PI * t), side: 5 * Math.sin(TAU * 3 * t) * Math.sin(Math.PI * t), mood: "answer" }),
+	// Hums a tune: happy eyes, a small mouth that goes with it, notes floating up. It bobs, and never sways (Kyle).
+	hum: (t) => ({ down: -3 * Math.sin(Math.PI * t) * (1 - Math.cos(TAU * 8 * t)), tune: t, mood: "answer", alive: { dx: 0, dy: 0, talk: 0.35 + 0.35 * Math.sin(TAU * 8 * t) } }),
 	wink: (t) => ({ tip: path([[0, 0], [0.25, 9], [0.7, 9], [1, 0]], t), alive: { dx: 0, dy: 0, shut: 0, wink: path([[0, 0], [0.25, 0], [0.38, 1], [0.62, 1], [0.75, 0], [1, 0]], t), talk: 1 } }),
 	nod: (t) => ({ down: 7 * Math.sin(Math.PI * t) * (1 - Math.cos(TAU * 2 * t)), tall: 1 - 0.03 * Math.sin(Math.PI * t) * (1 - Math.cos(TAU * 2 * t)), alive: { dx: 0, dy: 3 * Math.sin(Math.PI * t), talk: 0.8 } }),
 	// Breathes in and in, then out at once.
@@ -60,10 +61,10 @@ const POSE = {
 		tall: path([[0, 1], [0.5, 1.07], [0.58, 0.88], [0.75, 1.02], [1, 1]], t),
 		alive: { dx: 0, dy: -2, shut: t > 0.3 && t < 0.72 ? 1 : 0, talk: t > 0.5 && t < 0.66 ? 1 : 0 },
 	}),
-	// Its eyes go round, and it sways after them.
+	// Its eyes go round and round.
 	dizzy: (t) => {
 		const far = Math.sin(Math.PI * t);
-		return { tip: 7 * far * Math.sin(TAU * 2 * t), side: 4 * far * Math.cos(TAU * 2 * t), alive: { dx: 5.5 * far * Math.cos(TAU * 4 * t), dy: 5 * far * Math.sin(TAU * 4 * t), talk: 0.3 } };
+		return { alive: { dx: 5.5 * far * Math.cos(TAU * 4 * t), dy: 5 * far * Math.sin(TAU * 4 * t), talk: 0.3 } };
 	},
 	// A long yawn: up tall, eyes shut, then back with a small bounce.
 	stretch: (t) => ({
@@ -177,10 +178,11 @@ function paint(it, now, dt) {
 	}
 	put(it, "face", drawFace(o, p, mood));
 	if (o.mood === "rest") put(it, "air", sleepZs(sec));
+	else if (it.parts.air) put(it, "air", pose.tune === undefined ? "" : humNotes(pose.tune));
 	const hole = pose.hole || 0;
-	const { wide = 1, tall = 1, side = 0, tip = 0 } = pose;
+	const { wide = 1, tall = 1, tip = 0 } = pose;
 	// Turned and squashed from its foot, so it stays standing where it is.
-	const at = `translate(${side.toFixed(1)} ${down.toFixed(1)})${tip ? ` rotate(${tip.toFixed(1)} 100 150)` : ""}${wide !== 1 || tall !== 1 ? ` translate(100 150) scale(${wide.toFixed(3)} ${tall.toFixed(3)}) translate(-100 -150)` : ""}`;
+	const at = `translate(0 ${down.toFixed(1)})${tip ? ` rotate(${tip.toFixed(1)} 100 150)` : ""}${wide !== 1 || tall !== 1 ? ` translate(100 150) scale(${wide.toFixed(3)} ${tall.toFixed(3)}) translate(-100 -150)` : ""}`;
 	if (at === it.at && hole === it.hole) return;
 	it.at = at;
 	it.hole = hole;

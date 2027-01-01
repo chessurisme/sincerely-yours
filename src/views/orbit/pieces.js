@@ -90,10 +90,42 @@ function blockEl(b, titles) {
 	return write(el("p", b.kind === "h" ? "orbit-chat__head" : ""), b.text, titles);
 }
 
-/** An answer. `titles` are its chat's cards, slanted where it names them. */
-export function answerEl(text, { titles = [] } = {}) {
+// ---- Long pieces, shown shorter ----
+
+const short = new Map(); // what the person chose for a piece, by its key: true is short
+const LONG = { words: 420, lines: 8 };
+const isLong = (lines) => lines.length > LONG.lines || lines.join(" ").length > LONG.words;
+
+/** A long piece with a button that shows less or more of it. `start`: whether it begins short. */
+function foldEl(piece, key, start = false) {
+	const box = el("div", "orbit-fold");
+	const part = el("div", "orbit-fold__part");
+	part.append(piece);
+	box.append(part, button("", { tone: "text", data: { fold: key } }));
+	paintFold(box, short.get(key) ?? start);
+	return box;
+}
+
+function paintFold(box, on) {
+	box.classList.toggle("is-short", on);
+	const b = box.querySelector("[data-fold]");
+	b.setAttribute("aria-expanded", String(!on));
+	b.replaceChildren(el("span", "", on ? "Show more" : "Show less"));
+}
+
+export function toggleFold(b) {
+	const box = b.closest(".orbit-fold");
+	const on = !box.classList.contains("is-short");
+	short.set(b.dataset.fold, on);
+	paintFold(box, on);
+	// What was being read may be far above now.
+	if (on) box.scrollIntoView({ block: "nearest" });
+}
+
+/** An answer. `titles` are its chat's cards, slanted where it names them; `id` its message, so a long list or callout can be made short. Code never is. */
+export function answerEl(text, { titles = [], id = "" } = {}) {
 	const box = el("div", "orbit-chat__answer");
-	box.append(...answerBlocks(text).map((b) => blockEl(b, titles)));
+	box.append(...answerBlocks(text).map((b, i) => (id && b.kind !== "code" && isLong(b.items || b.lines || []) ? foldEl(blockEl(b, titles), `${id}:${i}`) : blockEl(b, titles))));
 	return box;
 }
 
@@ -144,7 +176,7 @@ function rowsIn(box, offer, ids, all, row) {
 	const ul = el("ul", "orbit-found__list");
 	ul.append(...(all ? ids : ids.slice(0, FIRST)).map(row));
 	box.append(ul);
-	if (!all && ids.length > FIRST) box.append(button(`Show ${ids.length - FIRST} more`, { tone: "text", data: { more: offer.id } }));
+	if (ids.length > FIRST) box.append(all ? button("Show less", { tone: "text", data: { less: offer.id } }) : button(`Show ${ids.length - FIRST} more`, { tone: "text", data: { more: offer.id } }));
 }
 
 /** Cards in no Index, each with the Index that fits it, or a way to pick one. */
@@ -238,22 +270,28 @@ function doneEl(words) {
 	return tick;
 }
 
-/** Under an answer: a button that keeps it as a note, or the way to that note, and one that copies it. */
-export function keepEl(turn) {
-	const row = el("div", "orbit-chat__keep");
-	if (turn.kept && noteOf(turn.kept)) row.append(doneEl("Kept as a note"), button("Open", { tone: "text", data: { openCard: turn.kept } }));
-	else row.append(button("Keep as a note", { tone: "text", glyph: "bookmark", data: { keep: turn.id } }));
-	const copy = button("Copy", { tone: "text", glyph: "copy", data: { copy: turn.id } });
-	copy.setAttribute("aria-label", "Copy this answer");
-	row.append(copy);
-	return row;
-}
-
-/** Under an answer Orbit gave by itself: that it did, and a way to ask the AI instead while it is the newest (`last`). */
-export function aloneEl(turn, last) {
-	const row = el("div", "orbit-chat__keep orbit-chat__alone");
-	row.append(el("span", "orbit-box__note", "Answered on this device"));
-	if (last) row.append(button("Ask the AI instead", { tone: "text", data: { ai: turn.id } }));
+/** Under every answer, as icons only: heart, reply, keep as a note, new chat with it, ask the AI instead (when it was answered with none), copy. */
+export function actsEl(turn) {
+	const row = el("div", "orbit-chat__acts");
+	row.setAttribute("role", "group");
+	row.setAttribute("aria-label", "This answer");
+	const act = (glyph, name, data) => {
+		const b = el("button", "iconbtn");
+		b.type = "button";
+		b.title = name;
+		b.setAttribute("aria-label", name);
+		b.innerHTML = icon(glyph, 16);
+		Object.assign(b.dataset, data);
+		row.append(b);
+		return b;
+	};
+	act("heart", turn.hearted ? "Take the heart off" : "Heart", { heart: turn.id }).setAttribute("aria-pressed", String(!!turn.hearted));
+	act("reply", "Reply", { quote: turn.id });
+	if (turn.kept && noteOf(turn.kept)) act("square-check", "Open its note", { openCard: turn.kept });
+	else act("square-plus", "Save as a note", { keep: turn.id });
+	act("message-square-plus", "New chat with this answer", { fork: turn.id });
+	if (turn.alone) act("bot-message-square", "Ask the AI instead", { ai: turn.id });
+	act("copy", "Copy the answer", { copy: turn.id });
 	return row;
 }
 
@@ -312,12 +350,11 @@ function actEl(offer) {
 	if (offer.do === "rename") box.append(el("p", "orbit-box__name", offer.title));
 	if (offer.text) {
 		const text = el("div", "orbit-box__text");
-		text.tabIndex = 0;
 		text.setAttribute("role", "group");
 		text.setAttribute("aria-label", "What it wrote");
 		// Boxes to tick are shown as boxes; the rest is drawn like an answer.
 		text.append(answerEl(offer.text.replace(/^(\s*)[-*] \[ \] /gm, "$1- ☐ ").replace(/^(\s*)[-*] \[x\] /gim, "$1- ☑ ")));
-		box.append(text);
+		box.append(isLong(offer.text.split("\n")) ? foldEl(text, offer.id, true) : text);
 	}
 	if (offer.tags) box.append(el("p", "orbit-box__text", offer.tags.map((t) => `#${t}`).join("  ")));
 	if (offer.day) box.append(el("p", "orbit-box__name", backLabel(offer.day)));

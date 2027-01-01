@@ -4,7 +4,7 @@
 import { arriveTimes } from "../../models/orbit-pace.js";
 import { el } from "./pieces.js";
 
-const PIECE = ".orbit-code, .orbit-callout";
+const PIECE = ".orbit-code, .orbit-callout, .orbit-fold";
 
 /** Cuts the words under `box` into spans, in reading order. */
 function wordsOf(box) {
@@ -41,8 +41,8 @@ export function arrive(row) {
 		else p.words.forEach((w, j) => (w.style.animationDelay = `${times.parts[i][j]}ms`));
 	});
 	boxes.forEach((b, i) => skeletonOver(b, times.boxes[i]));
-	// Quick replies and Keep as a note wait for the last word.
-	for (const e of row.querySelectorAll(":scope > :is(.orbit-chat__replies, .orbit-chat__keep)")) {
+	// Quick replies and the icons wait for the last word.
+	for (const e of row.querySelectorAll(":scope > :is(.orbit-chat__replies, .orbit-chat__acts)")) {
 		e.classList.add("orbit-after");
 		e.style.animationDelay = `${times.end}ms`;
 	}

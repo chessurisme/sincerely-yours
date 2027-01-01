@@ -55,6 +55,14 @@ test("off in the EU area, the UK and Switzerland while the key is a free one", a
 	}
 });
 
+test("each picture says which card it is from", () => {
+	assert.match(chatText({ cards: [{ title: "A" }, { title: "B" }], pictureCards: [1, 2, 9, "x"], question: "Hm" }), /The pictures: Picture 1 is from card 1, Picture 2 is from card 2\./);
+});
+
+test("a reply says which answer it is about, just before the question", () => {
+	assert.match(chatText({ question: "Why?", about: "Book the bus." }), /reply to this answer of yours:\nBook the bus\.\n\nThe newest question:\nWhy\?$/);
+});
+
 test("the AI gets the cards, the notes and the last messages, with the question at the end", () => {
 	const text = chatText({
 		question: "What is left?",

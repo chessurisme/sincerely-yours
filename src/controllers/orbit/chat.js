@@ -1,6 +1,6 @@
 // Orbit's chat: opening and closing it, writing, adding cards, the list of chats and
 // deleting one. What is kept: models/orbit-chats.js; how it is drawn: views/orbit/chat.js.
-import { addTurns, answerNote, changeOffer, chatCards, CHATS_KEY, chatsFull, cleanChats, deleteChat, emptyOldChats, markKept, MAX_CARDS, mergeChats, openChat as goingOn, REST_MS, restoreChat, trashChat, trashedChats } from "../../models/orbit-chats.js";
+import { addTurns, answerNote, heartTurn, MAX_ABOUT, wholeAnswer, changeOffer, chatCards, CHATS_KEY, chatsFull, cleanChats, deleteChat, emptyOldChats, markKept, MAX_CARDS, mergeChats, openChat as goingOn, REST_MS, restoreChat, trashChat, trashedChats } from "../../models/orbit-chats.js";
 import { orbitName } from "../../models/orbit-on.js";
 import { answerAlone } from "../../models/orbit-alone.js";
 import { WEEK_KEY, weekDue, weekStarts } from "../../models/orbit-week.js";
@@ -9,6 +9,7 @@ import { idStarts } from "../../models/card-pick.js";
 import { db, uid } from "../../models/db.js";
 import { shortId } from "../../models/note-links.js";
 import { byActivity } from "../../models/note.js";
+import { shortName } from "../../models/on-this-day.js";
 import { noted, report } from "../../models/problems.js";
 import { searchNotes } from "../../models/search.js";
 import { state } from "../../models/state.js";
@@ -23,7 +24,8 @@ import { showSheet, toast } from "../../views/components/sheet.js";
 import { coarsePointer, computer, reduceMotion } from "../../views/media-queries.js";
 import { arriving } from "../../views/orbit/arrive.js";
 import { pokeOrbit, showOrbit } from "../../views/orbit/alive.js";
-import { buildChat, emptyCards, filterList, paintCard, paintJump, paintList, paintName, paintPicked, paintTalk, showPart } from "../../views/orbit/chat.js";
+import { buildChat, emptyCards, SHOWN, filterList, paintCard, paintFull, paintJump, paintList, paintName, paintPicked, paintQuoting, paintTalk, showPart } from "../../views/orbit/chat.js";
+import { toggleFold } from "../../views/orbit/pieces.js";
 import { renderThread } from "../../views/thread/thread.js";
 import { tickOnCard } from "../card-tick.js";
 import { chooseIndexes } from "../index-pick.js";
@@ -38,24 +40,26 @@ let box = null; // where the words are typed
 let all = cleanChats(null);
 let current = NEW;
 let part = "talk";
-let pending = null; // the question being answered: { chat, text, cards }
+let pending = null; // the question being answered: { chat, text, cards, about }
 let trouble = null; // why the last one wasn't: { chat, text, signIn }
 let pages = 0; // how many times older messages were asked for in this chat
 let wall = null;
 let seen = ""; // the card being looked at
 let closedAt = 0;
 let inPage = false; // it fills its own page (#/chat), not a window over the app
-let inTrash = false; // the list shows the Trash
+let shelf = ""; // the list shows the "trash" or the "hearts"
+let page = null; // the page it is on
+let full = false; // it fills the whole window
 let weekOn = false; // the weekly look back shows over a new chat
 let fresh = ""; // the answer that just came: it comes in bit by bit, once
 // In lists of found cards, by the offer's ID: the cards ticked, and whether the whole list is shown.
 const ticks = new Map();
 const opened = new Set();
 let onToggle = () => {};
-// What was typed and picked in each chat and not sent yet, by the chat's ID.
+// What was typed and picked in each chat and not sent yet, and the answer it replies to (`about`), by the chat's ID.
 const drafts = new Map();
 
-const draftOf = (id) => drafts.get(id) || { text: "", cards: [] };
+const draftOf = (id) => drafts.get(id) || { text: "", cards: [], about: "" };
 const chatNow = () => all.chats.find((c) => c.id === current) || null;
 const resting = () => orbit.mood === "rest";
 
@@ -110,13 +114,14 @@ function listOf(offer) {
 /** Whether this answer can be seen right now: its chat is open and the app is in front. */
 const watching = () => !!panel && !panel.hidden && part === "talk" && document.visibilityState === "visible";
 
-function paint({ older = false, stay = false } = {}) {
+function paint({ older = false, stay = false, to = "" } = {}) {
 	if (orbit.unread && orbit.unread === current && watching()) setUnread("");
 	const week = weekOn && !chatNow() && !pending ? lastWeek() : null;
 	if (week) weekSeen();
-	paintTalk(panel, { older, stay, week, fresh, list: listOf, pages, chat: chatNow(), pending: pending?.chat === current ? pending : null, trouble: trouble?.chat === current ? trouble : null });
+	paintTalk(panel, { older, stay, to, week, fresh, list: listOf, pages, chat: chatNow(), pending: pending?.chat === current ? pending : null, trouble: trouble?.chat === current ? trouble : null });
 	fresh = "";
 	paintPicked(panel, draftOf(current).cards);
+	paintQuoting(panel, draftOf(current).about);
 	paintMood();
 }
 
@@ -170,13 +175,16 @@ function focusBox() {
 	if (!coarsePointer.matches) box.focus({ preventScroll: true });
 }
 
-function openIn(id) {
+/** Shows a chat; `to`: at that message of it. */
+function openIn(id, to = "") {
 	if (id !== current) pages = 0;
 	current = id;
+	// Far enough back for the message to be drawn.
+	if (to) pages = Math.max(pages, Math.floor((chatNow().turns.length - 1 - chatNow().turns.findIndex((t) => t.id === to)) / SHOWN));
 	box.value = draftOf(id).text;
 	show("talk");
 	growBox();
-	paint();
+	paint({ to });
 	focusBox();
 }
 
@@ -280,12 +288,13 @@ async function bySelf({ text, cards, chat }) {
 }
 
 /** Answers a message: by itself when it can, and with the AI for the rest or when told to (`ai`). */
-async function answerTo({ text, cards, chat, ai, signal }) {
-	const alone = ai ? null : await bySelf({ text, cards, chat });
+async function answerTo({ text, about, cards, chat, ai, signal }) {
+	// A reply is about what was said, which only the AI can read.
+	const alone = ai || about ? null : await bySelf({ text, cards, chat });
 	if (alone && (alone.sure || resting())) return alone;
 	if (resting()) return { status: "asleep" };
 	setMood("think");
-	const got = await askOrbit({ question: text, cards, chat, signal });
+	const got = await askOrbit({ question: text, about, cards, chat, signal });
 	if (got.status === "resting") setMood("rest", got.until);
 	// The AI can't be asked: what was found here is better than nothing.
 	return alone && got.status !== "ok" && got.status !== "stopped" ? alone : got;
@@ -298,16 +307,16 @@ async function send(said = "", { ai = false } = {}) {
 	const text = said || box.value.trim();
 	// A card's ID typed in the message brings the card along.
 	if (!addCards(cardsTyped(text))) return;
-	const { cards } = draftOf(current);
+	const { cards, about = "" } = draftOf(current);
 	if (!text && !cards.length) return;
 	if (chatsFull(all)) {
 		trouble = { chat: current, text: FULL };
 		return paint();
 	}
-	const asked = { id: uid(), who: "me", text, at: new Date().toISOString(), ...(cards.length ? { cards } : {}) };
+	const asked = { id: uid(), who: "me", text, at: new Date().toISOString(), ...(cards.length ? { cards } : {}), ...(about ? { about } : {}) };
 	const from = current;
 	const chat = chatNow();
-	pending = { chat: from, text, cards, since: Date.now(), stop: new AbortController() };
+	pending = { chat: from, text, cards, about, since: Date.now(), stop: new AbortController() };
 	trouble = null;
 	drafts.delete(from);
 	if (typing) drafts.set(from, { text: typing, cards: [] });
@@ -317,7 +326,7 @@ async function send(said = "", { ai = false } = {}) {
 	haptic("tap");
 	let got;
 	try {
-		got = await answerTo({ text, cards, chat, ai, signal: pending.stop.signal });
+		got = await answerTo({ text, about, cards, chat, ai, signal: pending.stop.signal });
 		if (got.status === "ok") {
 			const id = from === NEW ? uid() : from;
 			const offers = await readyOffers(got.offers).catch(noted("What Orbit offered could not be made ready", { part: "AI" }, []));
@@ -342,7 +351,7 @@ async function send(said = "", { ai = false } = {}) {
 	if (got.status !== "ok") {
 		// Back in the box, under anything typed in the meantime.
 		const typed = draftOf(from);
-		drafts.set(from, { text: [text, typed.text].filter(Boolean).join("\n"), cards: [...new Set([...cards, ...typed.cards])].slice(0, MAX_CARDS) });
+		drafts.set(from, { about: typed.about || about, text: [text, typed.text].filter(Boolean).join("\n"), cards: [...new Set([...cards, ...typed.cards])].slice(0, MAX_CARDS) });
 		if (got.status !== "resting" && got.status !== "stopped") trouble = { chat: from, retry: !["not_here", "nokey", "asleep"].includes(got.status), text: TROUBLE[got.status] || TROUBLE.failed, signIn: got.status === "needs_sign_in" || got.status === "needs_age" };
 		if (current === from) {
 			box.value = drafts.get(from).text;
@@ -382,7 +391,7 @@ async function findLost(only = null) {
 	try {
 		const offers = [await lostOffer({ id: uid(), do: "lost" }, only)];
 		const id = from === NEW ? uid() : from;
-		const answer = { id: uid(), who: "orbit", text: "These cards sit in no Index. Give each one a home.", at, offers };
+		const answer = { id: uid(), who: "orbit", text: "These cards sit in no Index. Give each one a home.", at, offers, alone: "yes" };
 		await keep((now) => addTurns(now, id, [{ id: uid(), who: "me", text: only ? "Find a home for this week's cards" : "Find lost cards", at }, answer]));
 		if (current !== from) return;
 		// What was being typed comes along.
@@ -421,6 +430,51 @@ async function putHome(b) {
 	repaint("[data-home]");
 }
 
+const turnOf = (id) => chatNow()?.turns.find((t) => t.id === id);
+/** A card Orbit found, as `say` puts it; "" when it is gone or kept private by now. */
+function cardName(id, say) {
+	const n = state.notes.find((x) => x.id === id);
+	return mayAsk(n) ? say(n) : "";
+}
+
+/** Puts a heart on an answer or takes it off, in its chat or from the list of hearts. */
+async function heart(b) {
+	const chatId = b.dataset.in || current;
+	const on = b.getAttribute("aria-pressed") !== "true";
+	const change = (now) => heartTurn(now, chatId, b.dataset.heart, on);
+	if (b.dataset.in) return changeList(change, "The heart was not taken off. Please try again.");
+	try {
+		await keep(change);
+		haptic("tap");
+		if (current === chatId) repaint(`[data-heart="${CSS.escape(b.dataset.heart)}"]`);
+	} catch (e) {
+		report("A heart on an answer could not be saved", e, { part: "Saving" });
+		toast("That was not saved. Please try again.");
+	}
+}
+
+/** Replies to an answer: in this chat, or in a new one that starts with it. */
+function quote(turnId, chatId) {
+	const turn = turnOf(turnId);
+	if (!turn) return;
+	drafts.set(chatId, { ...draftOf(chatId), about: turn.text.slice(0, MAX_ABOUT) });
+	if (chatId !== current) openIn(chatId);
+	else paintQuoting(panel, turn.text);
+	box.focus({ preventScroll: true }); // on a phone too: a reply is typed right away
+}
+
+function setFull(on) {
+	full = on;
+	const talk = panel.querySelector(".orbit-chat__talk");
+	const at = talk.scrollTop;
+	// Its page sits in a box that holds anything fixed inside it, so it leaves that box meanwhile.
+	if (inPage) (on ? document.body : page).append(panel);
+	paintFull(panel, on);
+	document.getElementById("app").inert = on || (!inPage && !computer.matches);
+	talk.scrollTop = at;
+	panel.querySelector('[data-do="full"]').focus({ preventScroll: true });
+}
+
 /** Keeps an answer as a note, linked to the cards the chat had by then. */
 async function keepAnswer(b) {
 	const chat = chatNow();
@@ -429,9 +483,10 @@ async function keepAnswer(b) {
 	b.disabled = true;
 	try {
 		const cards = chatCards({ turns: chat.turns.slice(0, i) }).map((id) => state.notes.find((n) => n.id === id)).filter(mayAsk);
-		const id = await newNote(answerNote(chat, chat.turns[i].id, cards.map(shortId)));
+		const id = await newNote(answerNote(chat, chat.turns[i].id, cards.map(shortId), (found) => cardName(found, (n) => `[[${shortId(n)}]]`)));
 		await keep((now) => markKept(now, chat.id, chat.turns[i].id, id));
 		haptic("success");
+		toast("Saved as a note");
 		if (current === chat.id) repaint(`[data-open-card="${CSS.escape(id)}"]`);
 	} catch (e) {
 		report("An answer could not be kept as a note", e, { part: "Saving" });
@@ -508,7 +563,7 @@ async function copyText(text) {
 
 // ---- The list ----
 
-const drawList = () => paintList(panel, all, current, { trash: inTrash, unread: orbit.unread });
+const drawList = () => paintList(panel, all, current, { shelf, unread: orbit.unread });
 
 /** Changes the kept chats from the list and draws it again; says so when it could not. */
 async function changeList(change, failed) {
@@ -560,17 +615,28 @@ async function remove(id) {
 const DO = {
 	list: () => {
 		if (part === "list") return openIn(current);
-		inTrash = false;
+		shelf = "";
 		drawList();
 		show("list");
 	},
+	hearts: () => {
+		shelf = "hearts";
+		drawList();
+		panel.querySelector('[data-do="untrash"]').focus({ preventScroll: true });
+	},
+	full: () => setFull(!full),
+	unquote: () => {
+		drafts.set(current, { ...draftOf(current), about: "" });
+		paintQuoting(panel);
+		focusBox();
+	},
 	trash: () => {
-		inTrash = true;
+		shelf = "trash";
 		drawList();
 		panel.querySelector('[data-do="untrash"]').focus({ preventScroll: true });
 	},
 	untrash: () => {
-		inTrash = false;
+		shelf = "";
 		drawList();
 		panel.querySelector(".orbit-chat__list button")?.focus({ preventScroll: true });
 	},
@@ -608,6 +674,7 @@ function close() {
 	if (!panel || panel.hidden || inPage) return;
 	closedAt = Date.now();
 	if (part !== "talk") show("talk");
+	if (full) setFull(false);
 	panel.hidden = true;
 	document.getElementById("app").inert = false;
 	onToggle(false);
@@ -616,7 +683,7 @@ function close() {
 /** A tap outside makes it small again; what was typed and picked stays. */
 function outside(e) {
 	// A menu, a sheet or the Undo toast over the chat is not outside it.
-	if (inPage || panel.hidden || panel.contains(e.target) || e.target.closest?.(".sheet, .sheet-backdrop, .toast, .pop, .msheet, .msheet-back, .orbit-fab")) return;
+	if (inPage || full || panel.hidden || panel.contains(e.target) || e.target.closest?.(".sheet, .sheet-backdrop, .toast, .pop, .msheet, .msheet-back, .orbit-fab")) return;
 	close();
 }
 
@@ -626,7 +693,11 @@ function build() {
 	panel.addEventListener("click", (e) => {
 		const b = e.target.closest("button");
 		if (b?.dataset.do) return DO[b.dataset.do](b);
-		if (b?.dataset.chat) return openIn(b.dataset.chat);
+		if (b?.dataset.chat) return openIn(b.dataset.chat, b.dataset.turn);
+		if (b?.dataset.heart) return heart(b);
+		if (b?.dataset.quote) return quote(b.dataset.quote, current);
+		if (b?.dataset.fork) return quote(b.dataset.fork, NEW);
+		if (b?.dataset.fold) return toggleFold(b);
 		if (b?.dataset.del) return remove(b.dataset.del);
 		if (b?.dataset.restore) return changeList((now) => restoreChat(now, b.dataset.restore), "The chat was not restored. Please try again.");
 		if (b?.dataset.forever) return askForever("Delete this chat forever?", [b.dataset.forever]);
@@ -635,12 +706,16 @@ function build() {
 		if (b?.dataset.act) return act(b);
 		if (b?.dataset.add) return addFound(b.dataset.add);
 		if (b?.dataset.keep) return keepAnswer(b);
-		if (b?.dataset.copy) return copyText(chatNow()?.turns.find((t) => t.id === b.dataset.copy)?.text || "");
+		if (b?.dataset.copy) return copyText(wholeAnswer(turnOf(b.dataset.copy), (id) => cardName(id, shortName)));
 		if (b?.dataset.home) return putHome(b);
 		if (b?.dataset.day) return otherDay(b);
 		if (b?.dataset.choose) return chooseIndexes(state.notes.filter((n) => n.id === b.dataset.choose));
 		if (b?.dataset.more) {
 			opened.add(b.dataset.more);
+			return paint({ stay: true });
+		}
+		if (b?.dataset.less) {
+			opened.delete(b.dataset.less);
 			return paint({ stay: true });
 		}
 		if (b?.dataset.see) {
@@ -675,6 +750,7 @@ function build() {
 			e.preventDefault();
 			e.stopPropagation();
 			if (part !== "talk") openIn(current);
+			else if (full) setFull(false);
 			else close();
 			return;
 		}
@@ -733,9 +809,10 @@ function build() {
 /** Shows the chat on its own page, in `host` (#/chat, a main tab), where it was left. */
 export async function openPage(host) {
 	if (!panel) build();
-	if (panel.parentElement === host && !panel.hidden) return;
+	if (inPage && (full || (panel.parentElement === host && !panel.hidden))) return;
 	close();
 	inPage = true;
+	page = host;
 	host.append(panel);
 	await openChat();
 }
@@ -743,6 +820,7 @@ export async function openPage(host) {
 /** Its page was left: the next time it opens, it may be a window over the app again. */
 export function leavePage() {
 	if (!inPage) return;
+	if (full) setFull(false);
 	inPage = false;
 	closedAt = Date.now();
 	if (part !== "talk") show("talk");
@@ -761,7 +839,7 @@ export async function openChat({ cardId = "", onToggle: toggle } = {}) {
 		drafts.set(NEW, { text: draftOf(NEW).text, cards: [cardId] });
 	} else if (orbit.unread && all.chats.some((c) => c.id === orbit.unread && !c.trashedAt)) current = orbit.unread;
 	else if (pending) current = pending.chat;
-	else if (current === NEW || Date.now() - closedAt > REST_MS) current = draftOf(NEW).text || draftOf(NEW).cards.length ? NEW : goingOn(all)?.id || NEW;
+	else if (current === NEW || Date.now() - closedAt > REST_MS) current = draftOf(NEW).text || draftOf(NEW).cards.length || draftOf(NEW).about ? NEW : goingOn(all)?.id || NEW;
 	if (inPage && parseHash().path !== "chat") return; // left while the chats were read
 	panel.hidden = false;
 	panel.classList.toggle("orbit-chat--page", inPage);
