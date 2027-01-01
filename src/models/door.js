@@ -21,6 +21,9 @@ export function quickNoteQuery(md) {
 	return cut.slice(0, cut.lastIndexOf(" ") > 60 ? cut.lastIndexOf(" ") : 120);
 }
 
+/** Whether a draft is no more than the words searched: one plain line, with nothing else to lose. */
+export const onlySearchWords = ({ title, body, files }) => !title.trim() && !files.length && quickNoteQuery(body) === body.trim().replace(/[^\S\n]+/g, " ");
+
 // ── The phrase over Quick Note ─────────────────────────────────────────────
 //
 // A new one each time the app opens, picked for the time of day. "{name}" is
