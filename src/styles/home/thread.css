@@ -170,7 +170,7 @@
 .card__body :is(h1, h2, h3, h4, h5, h6) {
 	margin: var(--sp-sm) 0 var(--sp-2xs);
 	font-family: var(--f-serif);
-	font-weight: 600;
+	font-weight: 400;
 	line-height: var(--lh-title);
 	letter-spacing: var(--ls-heading);
 	color: var(--black);

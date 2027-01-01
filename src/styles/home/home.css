@@ -50,7 +50,7 @@
 	color: var(--cream);
 	border: 2px solid var(--cream-light);
 	box-shadow: 0 0 0 2px var(--orange-50);
-	font: italic 900 20px/1 var(--f-serif);
+	font: italic 400 20px/1 var(--f-serif);
 }
 .avatar__img {
 	position: absolute;
@@ -73,7 +73,7 @@
 	background: var(--sand);
 	border: 0;
 	border-radius: var(--r-card);
-	font: italic 300 var(--fs-title3) / 1 var(--f-serif);
+	font: italic 400 var(--fs-title3) / 1 var(--f-serif);
 	letter-spacing: -0.01em;
 	color: var(--black);
 	-webkit-appearance: none;

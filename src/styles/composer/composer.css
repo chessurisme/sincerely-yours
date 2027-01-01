@@ -172,7 +172,7 @@
 	background: transparent;
 	resize: none;
 	text-align: left;
-	font: 600 var(--fs-heading) / 1.35 var(--f-serif);
+	font: 400 var(--fs-heading) / 1.35 var(--f-serif);
 	color: var(--black);
 	overflow: hidden;
 }

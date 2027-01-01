@@ -52,7 +52,7 @@
 	width: 100%;
 	min-height: 40dvh;
 	resize: vertical;
-	font: 400 var(--fs-body) / 1.6 var(--f-serif);
+	font: 400 var(--fs-body) / 1.6 var(--f-book);
 }
 
 /* A picture in the reader: buttons (on hover) to pin a comment on it and to
@@ -266,7 +266,7 @@
    gets a small title, so the thing itself has the room. */
 .reader--small-title .reader__title {
 	margin-bottom: var(--sp-md);
-	font: 600 var(--fs-heading) / var(--lh-title) var(--f-serif);
+	font: 400 var(--fs-heading) / var(--lh-title) var(--f-serif);
 	letter-spacing: 0;
 }
 
