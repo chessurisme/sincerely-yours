@@ -70,3 +70,30 @@ test("Whisper is asked about before it comes down, and Not now sends nothing", a
 	await expect(button).toHaveAttribute("data-ai", "send");
 	expect(asked).toHaveLength(0);
 });
+
+test("Settings > AI says when Whisper can't come down, and takes it off the device", async ({ page }) => {
+	await page.route("**/*", (route) => (new URL(route.request().url()).hostname === "localhost" ? route.continue() : route.abort()));
+	await page.route("**/api/**", (route) => route.fulfill({ status: 503, json: { error: "not_enabled" } }));
+	await page.goto("/#/ai");
+	const box = page.locator("#whisper");
+	// With Wi-Fi only on, the browser can't say which it is: asked first.
+	await expect(async () => {
+		await box.getByRole("button", { name: "Download" }).click();
+		await expect(page.getByRole("button", { name: "Download now" })).toBeVisible({ timeout: 1000 });
+	}).toPass();
+	await page.getByRole("button", { name: "Download now" }).click();
+	await expect(box.getByRole("status")).toContainText("The download stopped", { timeout: 20000 });
+	await expect(box.getByRole("button", { name: "Try again" })).toBeVisible();
+
+	await page.evaluate(async () => {
+		const cache = await caches.open("sy-whisper");
+		for (const half of ["encoder", "decoder"]) await cache.put(`https://huggingface.co/onnx/${half}_model_quantized.onnx`, new Response(new Uint8Array(2e6)));
+	});
+	await page.reload();
+	await expect(box.getByText("Downloaded")).toBeVisible();
+	await expect(box.getByRole("button", { name: "Download" })).toBeHidden();
+	await box.getByRole("button", { name: "Delete Whisper" }).click();
+	await page.getByRole("button", { name: "Delete", exact: true }).click();
+	await expect(box.getByRole("button", { name: "Download" })).toBeVisible();
+	expect(await page.evaluate(() => caches.has("sy-whisper"))).toBe(false);
+});

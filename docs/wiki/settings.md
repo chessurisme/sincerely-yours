@@ -8,6 +8,8 @@ Settings pages (its rows are in four small groups, `#settings-rows`; appear in p
 
 Orbit's page (Looks, Color, Extra) is filled by `controllers/settings/orbit.js` when it is first opened: [orbit](orbit.md).
 
+The AI page holds the two models kept on the device, Same Space's ([same-space](same-space.md)) and Whisper ([ai](ai.md)). Whisper's part (`controllers/settings/whisper.js`) loads when the page opens.
+
 Files: `controllers/settings/`, `views/settings/`, markup in `index.html`
 
 ## Reminders

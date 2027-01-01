@@ -1,6 +1,6 @@
 // An uploaded recording or video, made ready for the AI on this device: its words
 // (Whisper, whisper-worker.js) and, for a video, a few small pictures (frames.js).
-// Loaded only when one is sent to the AI. docs/wiki/ai.md.
+// Loaded only when one is sent to the AI, or Settings > AI opens. docs/wiki/ai.md.
 import { HEAR_CACHE } from "../../config/constants.js";
 import { MAX_SECONDS, soundWindows, tidyCues } from "../../models/hearing.js";
 import { noted } from "../../models/problems.js";
@@ -17,6 +17,47 @@ export async function whisperHere() {
 	} catch (_) {
 		return false; // no Cache Storage (a private window): it comes down again
 	}
+}
+
+/** What Settings shows of Whisper: whether it is here, and a download it started ({ share, stop }). Every change is told as "sy-whisper". */
+export const model = { here: false, download: null, error: "" };
+const tell = () => window.dispatchEvent(new Event("sy-whisper"));
+
+export async function checkWhisper() {
+	model.here = await whisperHere();
+	tell();
+}
+
+/** Brings Whisper down from Settings, before a recording needs it. Resolves true when it is here. */
+export async function downloadWhisper() {
+	if (model.download) return false;
+	const mine = { share: 0, stop: null };
+	model.download = mine;
+	model.error = "";
+	tell();
+	try {
+		await whisper({}, (stage, share) => {
+			mine.share = share;
+			tell();
+		}, (stop) => (mine.stop = stop));
+	} catch (e) {
+		// Cancel stops it on purpose. The files that finished are kept.
+		if (e.message !== "stopped") {
+			noted("The Whisper download stopped", { part: "AI" })(e);
+			model.error = navigator.onLine ? "The download stopped. Try again." : "No connection. Try again when you're online.";
+		}
+	}
+	model.download = null;
+	await checkWhisper();
+	return model.here;
+}
+
+export const cancelWhisper = () => model.download?.stop();
+
+/** Takes Whisper off this device. The words it already wrote down stay on their cards. */
+export async function deleteWhisper() {
+	await caches.delete(HEAR_CACHE);
+	await checkWhisper();
 }
 
 /** A file's sound as one channel, or null when it has none (a silent video). */
@@ -39,8 +80,8 @@ async function soundOf(blob, kind) {
 	return out;
 }
 
-/** Runs Whisper in a worker that closes when done, so its memory is given back. */
-function whisper(data, onProgress) {
+/** Runs Whisper (or with no `samples`, only brings it down) in a worker that closes when done, so its memory is given back. `onStart` gets what stops it. */
+function whisper(data, onProgress, onStart = () => {}) {
 	return new Promise((resolve, reject) => {
 		const w = new Worker(new URL("./whisper-worker.js", import.meta.url), { type: "module", name: "whisper" });
 		const end = (fn, value) => {
@@ -53,7 +94,8 @@ function whisper(data, onProgress) {
 			else end(reject, new Error(m.error));
 		};
 		w.onerror = (e) => end(reject, new Error(e.message || "Whisper didn't start"));
-		w.postMessage(data, [data.samples.buffer]);
+		onStart(() => end(reject, new Error("stopped")));
+		w.postMessage(data, data.samples ? [data.samples.buffer] : []);
 	});
 }
 

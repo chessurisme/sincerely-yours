@@ -27,10 +27,15 @@ async function languageOf(asr, samples) {
 	return best[0].replace(/[<|>]/g, "");
 }
 
+/** Brings Whisper down if it isn't here, and gets it ready. */
+async function load() {
+	await loadEngine(progress);
+	return pipeline("automatic-speech-recognition", HEAR_MODEL, { dtype: "q8", device: "wasm", progress_callback: progress });
+}
+
 /** Hears `samples` (16,000 a second) window by window. { cues: [{ start, end, text }], lang }. */
 async function hear({ samples, windows, rate }) {
-	await loadEngine(progress);
-	const asr = await pipeline("automatic-speech-recognition", HEAR_MODEL, { dtype: "q8", device: "wasm", progress_callback: progress });
+	const asr = await load();
 	const cues = [];
 	let lang = "";
 	for (const [i, w] of windows.entries()) {
@@ -45,7 +50,7 @@ async function hear({ samples, windows, rate }) {
 
 self.onmessage = async (e) => {
 	try {
-		postMessage({ op: "done", result: await hear(e.data) });
+		postMessage({ op: "done", result: e.data.samples ? await hear(e.data) : !!(await load()) });
 	} catch (err) {
 		postMessage({ op: "failed", error: String((err && err.message) || err) });
 	}
