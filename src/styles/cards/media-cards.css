@@ -174,7 +174,7 @@
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 3;
 	line-clamp: 3;
-	font: 400 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	font: 700 var(--fs-title3) / var(--lh-title) var(--f-serif);
 	color: #0a1312;
 	overflow-wrap: break-word;
 	text-wrap: balance;

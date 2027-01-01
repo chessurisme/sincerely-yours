@@ -30,7 +30,7 @@
 	text-align: center;
 }
 .showcase__plain-title {
-	font: 400 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	font: 700 var(--fs-title3) / var(--lh-title) var(--f-serif);
 	color: var(--black);
 	overflow-wrap: break-word;
 }
