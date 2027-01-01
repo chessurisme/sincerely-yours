@@ -143,7 +143,7 @@
 }
 .about__text h2 {
 	margin: var(--sp-lg) 0 var(--sp-xs);
-	font: 600 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	font: 400 var(--fs-title3) / var(--lh-title) var(--f-serif);
 	letter-spacing: var(--ls-heading);
 	color: var(--black);
 	text-wrap: balance;

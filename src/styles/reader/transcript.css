@@ -302,7 +302,7 @@
 	min-width: 0;
 	margin: 0;
 	color: var(--ink);
-	font: 400 var(--fs-body) / 1.85 var(--f-serif);
+	font: 400 var(--fs-body) / 1.85 var(--f-book);
 	white-space: pre-line;
 	overflow-wrap: anywhere;
 	-webkit-user-select: text;

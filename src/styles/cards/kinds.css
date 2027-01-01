@@ -121,7 +121,7 @@
 	-webkit-line-clamp: 3;
 	line-clamp: 3;
 	color: var(--black);
-	font: 700 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	font: 400 var(--fs-title3) / var(--lh-title) var(--f-serif);
 	letter-spacing: var(--ls-heading);
 	text-wrap: balance;
 	overflow-wrap: break-word;
@@ -213,7 +213,7 @@
 }
 .fact__day {
 	color: var(--black);
-	font: 700 38px / 1 var(--f-serif);
+	font: 400 38px / 1 var(--f-serif);
 	letter-spacing: -0.02em;
 }
 .fact--event .fact__text {
@@ -350,12 +350,12 @@
 	border-radius: 50%;
 	background: var(--orange);
 	color: var(--cream);
-	font: italic 900 17px / 1 var(--f-serif);
+	font: italic 400 17px / 1 var(--f-serif);
 }
 .card__body .kind-contact__name {
 	margin: 0;
 	color: var(--black);
-	font: 700 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	font: 400 var(--fs-title3) / var(--lh-title) var(--f-serif);
 	letter-spacing: var(--ls-heading);
 }
 .card__body .kind-contact__org {
@@ -405,7 +405,7 @@
 .card__body .kind-countdown__big {
 	margin: 0;
 	color: var(--black);
-	font: 700 clamp(34px, 3.4vw + 22px, 46px) / 1.05 var(--f-serif);
+	font: 400 clamp(34px, 3.4vw + 22px, 46px) / 1.05 var(--f-serif);
 	letter-spacing: -0.02em;
 }
 .kind-countdown--today .kind-countdown__big {

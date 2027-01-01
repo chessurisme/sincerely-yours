@@ -22,7 +22,7 @@
 	animation: fade 0.4s var(--ease-out) both;
 }
 .picture-frame__letter {
-	font: italic 900 48px/1 var(--f-serif);
+	font: italic 400 48px/1 var(--f-serif);
 	color: var(--orange-ink);
 }
 
