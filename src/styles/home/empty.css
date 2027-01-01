@@ -6,7 +6,7 @@
 	justify-items: center;
 	text-align: center;
 	color: var(--ink);
-	font: italic 300 var(--fs-body) / var(--lh-ui) var(--f-serif);
+	font: italic 400 var(--fs-body) / var(--lh-ui) var(--f-serif);
 	letter-spacing: 0;
 }
 .empty__star {

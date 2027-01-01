@@ -3,7 +3,7 @@
 // its words: a web page's text, or what is written in the card. A click on
 // the pane puts it in focus, where the card opens as usual.
 import { noted } from "../models/problems.js";
-import { activityDay, cardType, isArticle, isWebArticle, webArticleText } from "../models/note.js";
+import { activityDay, cardType, isWebArticle, webArticleText } from "../models/note.js";
 import { TYPE_LABEL } from "../models/card-types.js";
 import { cardLink } from "../services/link-cards/links.js";
 import { dayLabel } from "../utils/dates.js";
@@ -32,7 +32,6 @@ export function drawPaneCard(root, n) {
 	const type = cardType(n) || "note";
 	// The title as the reader sets it for this kind, so it doesn't change size in focus.
 	root.classList.toggle("pane-card--small-title", !BIG_TITLE.includes(type));
-	root.classList.toggle("pane-card--article", isArticle(n));
 	root.classList.toggle("pane-card--picture", type === "image");
 	const parts = [];
 	const head = document.createElement("header");

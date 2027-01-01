@@ -28,7 +28,7 @@
 }
 .constellation__heading { min-width: 0; }
 .constellation__eyebrow { margin: 0 0 8px; color: #93a5b9; font: 600 10px/1.3 var(--f-sans); letter-spacing: 0.14em; }
-.constellation__title { display: flex; align-items: center; gap: 10px; margin: 0; font: 600 24px/1.3 var(--f-serif); }
+.constellation__title { display: flex; align-items: center; gap: 10px; margin: 0; font: 400 24px/1.3 var(--f-serif); }
 .constellation__title span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .constellation__title .icon { flex: none; color: #a6bed4; }
 .constellation__tool { width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid #a5b4c922; border-radius: 50%; color: #d5e0eb; background: #1b2732; }
@@ -52,7 +52,7 @@
 .constellation__hint { margin: 0; padding: 12px 20px max(22px, env(safe-area-inset-bottom)); color: #7d92a6; font: 400 12px/1.5 var(--f-sans); text-align: center; }
 .constellation__card { position: absolute; left: 50%; bottom: max(48px, env(safe-area-inset-bottom)); width: min(420px, calc(100% - 32px)); translate: -50% 0; padding: 18px; border: 1px solid #b8d3e026; border-radius: 18px; background: #1c2935; box-shadow: 0 18px 50px #0005; }
 .constellation__card[hidden] { display: none; }
-.constellation__name { margin: 0 0 6px; font: 600 20px/1.3 var(--f-serif); }
+.constellation__name { margin: 0 0 6px; font: 400 20px/1.3 var(--f-serif); }
 .constellation__why { margin: 0 0 16px; color: #a9becf; font-size: 12px; }
 .constellation__actions { display: flex; gap: 8px; }
 .constellation__actions .btn { flex: 1; gap: 6px; height: 38px; padding: 0 12px; background: #31495b; color: #dfeaf3; font-size: 12px; }

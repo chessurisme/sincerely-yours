@@ -32,7 +32,7 @@
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 3;
 	line-clamp: 3;
-	font: 700 var(--fs-callout) / 1.45 var(--f-serif);
+	font: 400 var(--fs-callout) / 1.45 var(--f-serif);
 	color: var(--black);
 	overflow-wrap: break-word;
 }

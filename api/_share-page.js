@@ -43,7 +43,7 @@ main{width:100%;background:var(--face);border:1px solid var(--line);border-radiu
 .pic{display:block;width:100%;max-height:60vh;object-fit:contain;background:var(--sand)}
 .body{padding:28px 24px 24px;text-align:center}
 .chip{display:inline-block;padding:2px 12px;border-radius:50px;background:var(--sand);color:var(--gray);font-size:13px}
-h1{margin:14px 0 6px;font:400 28px/1.25 "Libre Baskerville",Baskerville,"Iowan Old Style",Georgia,serif;overflow-wrap:anywhere}
+h1{margin:14px 0 6px;font:400 28px/1.25 "Instrument Serif","Iowan Old Style",Georgia,serif;overflow-wrap:anywhere}
 .from,.hook{margin:0;color:var(--gray)}
 .hook{margin-top:8px;font-size:15px}
 .btn{display:inline-block;margin-top:22px;padding:11px 26px;border-radius:50px;background:var(--fill);color:#fff;font-size:14px;letter-spacing:.04em;text-decoration:none;text-transform:uppercase}
@@ -51,7 +51,7 @@ h1{margin:14px 0 6px;font:400 28px/1.25 "Libre Baskerville",Baskerville,"Iowan O
 .why{margin:12px 0 0;color:var(--gray);font-size:14px}
 .text{margin:22px 0 0;text-align:left;font-size:17px;line-height:1.7;overflow-wrap:anywhere}
 .text>:first-child{margin-top:0}.text>:last-child{margin-bottom:0}
-.text h1,.text h2,.text h3,.text h4{margin:1.4em 0 .5em;font:400 1.35em/1.3 "Libre Baskerville",Baskerville,"Iowan Old Style",Georgia,serif}
+.text h1,.text h2,.text h3,.text h4{margin:1.4em 0 .5em;font:400 1.35em/1.3 "Instrument Serif","Iowan Old Style",Georgia,serif}
 .text p,.text ul,.text ol,.text pre,.text table{margin:0 0 1em}
 .text ul,.text ol{padding-left:1.4em}
 .text blockquote{margin:0 0 1em;padding:2px 0 2px 16px;border-left:3px solid var(--line);color:var(--gray)}

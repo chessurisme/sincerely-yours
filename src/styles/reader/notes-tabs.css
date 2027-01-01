@@ -266,7 +266,7 @@
 	padding: 0 0 0 9px;
 	border-left: 3px solid var(--orange);
 	color: var(--gray);
-	font: italic calc(12px * var(--text-scale)) / 1.45 var(--f-serif);
+	font: italic calc(12px * var(--text-scale)) / 1.45 var(--f-book);
 	text-align: left;
 	-webkit-line-clamp: 3;
 	-webkit-box-orient: vertical;
@@ -414,7 +414,7 @@
 .lyrics__text {
 	margin: 0;
 	white-space: pre-wrap;
-	font: 400 var(--fs-body) / 1.8 var(--f-serif);
+	font: 400 var(--fs-body) / 1.8 var(--f-book);
 	color: var(--ink);
 	-webkit-user-select: text;
 	user-select: text;
@@ -521,7 +521,7 @@
 	border: 0;
 	background: none;
 	text-align: left;
-	font: 400 var(--fs-callout) / 1.4 var(--f-serif);
+	font: 400 var(--fs-callout) / 1.4 var(--f-book);
 	color: var(--ink);
 	overflow-wrap: anywhere;
 	cursor: pointer;

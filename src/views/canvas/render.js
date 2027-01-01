@@ -14,7 +14,7 @@ const r = (n) => Math.round(n * 100) / 100;
 
 export const FONT_STACK = {
 	sans: '"Work Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-	serif: '"Libre Baskerville", Baskerville, Georgia, serif',
+	serif: '"Instrument Serif", Georgia, serif',
 	mono: '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace',
 };
 

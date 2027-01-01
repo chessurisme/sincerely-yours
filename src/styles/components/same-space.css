@@ -697,7 +697,7 @@
 }
 .lost-star__name {
 	overflow: hidden;
-	font: 600 var(--fs-heading) / var(--lh-title) var(--f-serif);
+	font: 400 var(--fs-heading) / var(--lh-title) var(--f-serif);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }

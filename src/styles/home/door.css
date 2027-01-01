@@ -77,7 +77,7 @@
 	margin: 0 0 var(--sp-xl);
 	max-width: 100%;
 	color: var(--black);
-	font: italic 900 clamp(30px, 7.2vw, 46px) / 1.1 var(--f-serif);
+	font: italic 400 clamp(30px, 7.2vw, 46px) / 1.1 var(--f-serif);
 	letter-spacing: -0.02em;
 	text-align: center;
 	text-wrap: balance;
@@ -598,7 +598,7 @@
 .themes__title {
 	margin: 0 0 var(--sp-sm);
 	color: var(--black);
-	font: 700 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	font: 400 var(--fs-title3) / var(--lh-title) var(--f-serif);
 	letter-spacing: var(--ls-heading);
 }
 .themes__list {
@@ -1110,7 +1110,7 @@
 .surprise__note-title {
 	margin: 0;
 	color: var(--black);
-	font: 700 var(--fs-title2) / 1.25 var(--f-serif);
+	font: 400 var(--fs-title2) / 1.25 var(--f-serif);
 	letter-spacing: var(--ls-heading);
 	text-wrap: balance;
 }

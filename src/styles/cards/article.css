@@ -98,7 +98,7 @@
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
 	line-clamp: 2;
-	font: 700 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	font: 400 var(--fs-title3) / var(--lh-title) var(--f-serif);
 	letter-spacing: var(--ls-heading);
 	color: var(--black);
 	text-wrap: balance;
