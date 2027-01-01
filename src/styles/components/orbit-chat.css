@@ -418,9 +418,8 @@
 	color: var(--gray);
 }
 
-/* Picking cards, and one card looked at */
-.orbit-chat__pick,
-.orbit-chat__see {
+/* Picking cards */
+.orbit-chat__pick {
 	display: flex;
 	flex-direction: column;
 	padding: 0;
@@ -478,31 +477,6 @@
 .orbit-chat__list .orbit-chat__find {
 	padding: 0 0 var(--sp-sm);
 }
-.orbit-chat__card {
-	flex: 1;
-	min-height: 0;
-	overflow-y: auto;
-	overscroll-behavior: contain;
-	padding: var(--sp-xs) var(--sp-md) var(--sp-md);
-}
-.orbit-chat__card .tile {
-	--card-w: 360px;
-	position: relative;
-	display: block;
-	width: auto;
-	max-width: 480px;
-	margin: 0 auto;
-	translate: none;
-}
-/* Looking only: its checkboxes are the one thing that works here. */
-.orbit-chat__card .card {
-	pointer-events: none;
-	box-shadow: inset 0 0 0 1px var(--line);
-}
-.orbit-chat__card .card__body input[type="checkbox"] {
-	pointer-events: auto;
-}
-
 /* The box */
 .orbit-chat__jump {
 	position: absolute;
@@ -638,7 +612,7 @@
 .orbit-chat--page :is(.orbit-chat__top, .orbit-chat__view, .orbit-chat__box) {
 	padding-inline: max(var(--sp-sm), (100% - 760px) / 2);
 }
-.orbit-chat--page :is(.orbit-chat__pick, .orbit-chat__see) {
+.orbit-chat--page .orbit-chat__pick {
 	padding-inline: max(0px, (100% - 1000px) / 2);
 }
 
@@ -658,7 +632,7 @@
 .orbit-chat--full :is(.orbit-chat__top, .orbit-chat__view, .orbit-chat__box) {
 	padding-inline: max(var(--sp-sm), (100% - 760px) / 2);
 }
-.orbit-chat--full :is(.orbit-chat__pick, .orbit-chat__see) {
+.orbit-chat--full .orbit-chat__pick {
 	padding-inline: max(0px, (100% - 1000px) / 2);
 }
 /* A phone's chat fills the screen already. */

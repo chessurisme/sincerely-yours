@@ -91,13 +91,14 @@ test("a question goes with the picked card, and the chat, its notes and its card
 	await settle(page);
 	expect((await new AxeBuilder({ page }).include("#orbit-chat").analyze()).violations).toEqual([]);
 
-	// A card can be looked at and ticked; its link goes nowhere.
-	await panel.getByRole("button", { name: "Look at Trip to Baguio" }).click();
-	const seen = panel.locator(".orbit-chat__card");
-	await expect(seen.locator("a[href]")).toHaveCount(0);
-	await seen.locator('input[type="checkbox"]').first().click();
-	await expect.poll(() => page.evaluate(() => new Promise((done) => { const r = indexedDB.open("sincerely-yours"); r.onsuccess = () => { const q = r.result.transaction("notes").objectStore("notes").get("aaaa1111-0000-4000-8000-000000000001"); q.onsuccess = () => { r.result.close(); done(q.result.body); }; }; }))).toContain("- [x] Book the bus");
-	await panel.getByRole("button", { name: "Back to the chat" }).click();
+	// A tap opens the card itself, and closing it comes back to the chat.
+	await panel.getByRole("button", { name: "Open Trip to Baguio" }).click();
+	await expect(page).toHaveURL(/#\/note\/aaaa1111/);
+	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false");
+	await expect(panel).toBeHidden();
+	await page.goBack();
+	await expect(panel).toBeVisible();
+	await expect(page).toHaveURL(/#\/cards/);
 
 	// A second message carries the notes and the messages before it.
 	await panel.getByRole("textbox", { name: "Message to Orbit" }).fill("And then?");
@@ -197,7 +198,7 @@ test("Ask Orbit on a card starts a chat with it; private and blocked cards don't
 	await more("Lola's adobo");
 	await page.getByRole("menuitem", { name: /Ask Orbit/ }).click();
 	await expect(chat(page)).toBeVisible();
-	await expect(chat(page).getByRole("button", { name: "Look at Lola's adobo" })).toBeVisible();
+	await expect(chat(page).getByRole("button", { name: "Open Lola's adobo" })).toBeVisible();
 });
 
 test("a long chat opens with its newest messages, and older ones come when asked for", async ({ page }) => {
@@ -337,7 +338,7 @@ test("the chat is a main tab in Canvas's place, under the name it was given, and
 test("Ask Orbit has Same Space's place on an open card; Same Space is small beside it", async ({ page }) => {
 	await open(page, { hash: `#/note/${CARDS[0].id}` });
 	await page.getByRole("button", { name: "Ask Orbit" }).click();
-	await expect(chat(page).getByRole("button", { name: "Look at Trip to Baguio" })).toBeVisible();
+	await expect(chat(page).getByRole("button", { name: "Open Trip to Baguio" })).toBeVisible();
 	await chat(page).getByRole("button", { name: "Close" }).click();
 	await expect(page.locator("#reader-space-small .reader__space-btn")).toBeVisible();
 	// One it may not read keeps Same Space where it was.

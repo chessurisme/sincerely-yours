@@ -39,10 +39,6 @@ export function buildChat() {
 			<div class="orbit-chat__find"><label class="sr-only" for="orbit-find">Find a card</label><input id="orbit-find" type="search" placeholder="Find a card, or type its ID" autocomplete="off" enterkeyhint="search" /><button class="orbit-chat__text-btn" type="button" data-do="picked">Done</button></div>
 			<div class="orbit-chat__wall" tabindex="-1"></div>
 		</div>
-		<div class="orbit-chat__view orbit-chat__see" hidden>
-			<div class="orbit-chat__find"><button class="iconbtn" type="button" data-do="back" aria-label="Back to the chat">${icon("arrow-left", 20)}</button><button class="orbit-chat__text-btn" type="button" data-do="open-card">Open card</button></div>
-			<div class="orbit-chat__card"></div>
-		</div>
 		<form class="orbit-chat__box">
 			<button class="orbit-chat__jump" type="button" data-do="jump" aria-label="Go to the newest message" title="Newest" hidden>${icon("arrow-up", 20)}</button>
 			<div class="orbit-chat__quoting" hidden>${icon("reply", 16)}<p></p><button class="iconbtn" type="button" data-do="unquote" aria-label="Don't reply to it" title="Don't reply to it">${icon("x", 16)}</button></div>
@@ -67,8 +63,8 @@ export function paintName(panel) {
 	panel.querySelector(".orbit-chat__warn [data-orbit-name]").textContent = name;
 }
 
-const VIEWS = ["talk", "list", "pick", "see"];
-/** Shows one of the four: talk, list, pick or see. The box stays only under the talk. */
+const VIEWS = ["talk", "list", "pick"];
+/** Shows one of the three: talk, list or pick. The box stays only under the talk. */
 export function showPart(panel, part) {
 	for (const v of VIEWS) panel.querySelector(`.orbit-chat__${v}`).hidden = v !== part;
 	panel.querySelector(".orbit-chat__box").hidden = part !== "talk";
@@ -77,7 +73,7 @@ export function showPart(panel, part) {
 
 const noteOf = (id) => state.notes.find((n) => n.id === id);
 
-/** One card of a chat, small, as it looks; a tap previews it. `remove` adds the × that takes it off. */
+/** One card of a chat, small, as it looks; a tap opens it. `remove` adds the × that takes it off. */
 function chatCard(id, { remove = false } = {}) {
 	const n = noteOf(id);
 	if (!mayAsk(n)) return el("p", "orbit-chat__lost", n ? "A card kept private now" : "A card that is gone");
@@ -88,7 +84,7 @@ function chatCard(id, { remove = false } = {}) {
 	const look = el("button", "orbit-chat__look");
 	look.type = "button";
 	look.dataset.look = id;
-	look.setAttribute("aria-label", `Look at ${shortName(n) || "this card"}`);
+	look.setAttribute("aria-label", `Open ${shortName(n) || "this card"}`);
 	wrap.append(tile, look);
 	if (remove) {
 		const x = el("button", "orbit-chat__off");
@@ -254,10 +250,9 @@ export function paintTalk(panel, { chat, pending, trouble, pages = 0, older = fa
 	});
 }
 
-/** Lets go of the cards drawn to pick from or looked at: they hold pictures. */
+/** Lets go of the cards drawn to pick from: they hold pictures. */
 export function emptyCards(panel) {
 	panel.querySelector(".orbit-chat__wall").replaceChildren();
-	panel.querySelector(".orbit-chat__card").replaceChildren();
 }
 
 /** The head of a list inside the list: a way back and its name. */
@@ -398,11 +393,3 @@ export function paintPicked(panel, ids) {
 	row.replaceChildren(...(ids.length ? [cardsRow(ids, { remove: true })] : []));
 }
 
-/** One card, larger. Its checkboxes can be ticked; its links go nowhere, so a tap never leaves the chat. */
-export function paintCard(panel, n) {
-	const tile = tileEl(n);
-	for (const a of tile.querySelectorAll("a[href]")) a.removeAttribute("href");
-	for (const b of tile.querySelectorAll("button, [tabindex]")) b.tabIndex = -1;
-	tile.querySelector(".card")?.removeAttribute("tabindex");
-	panel.querySelector(".orbit-chat__card").replaceChildren(tile);
-}

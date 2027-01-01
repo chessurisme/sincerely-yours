@@ -1,5 +1,4 @@
-// A checkbox ticked on a card's face: on the cards (controllers/thread.js) and on a
-// card looked at in Orbit's chat (controllers/orbit/chat.js).
+// A checkbox ticked on a card's face, on the cards (controllers/thread.js).
 import { report } from "../models/problems.js";
 import { saveNoteChange } from "../models/note-commands.js";
 import { state } from "../models/state.js";

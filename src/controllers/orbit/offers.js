@@ -14,7 +14,7 @@ import { findCards, MAX_FOUND, MAX_GATHER } from "../../models/orbit-offers.js";
 import { weekOf } from "../../models/orbit-week.js";
 import { mayAsk } from "../../models/orbit-words.js";
 import { session } from "../../models/reader-session.js";
-import { searchNotes } from "../../models/search.js";
+import { bestFirst, searchNotes } from "../../models/search.js";
 import { cacheLoaded, loadCache, noteByShort, rowFor } from "../../models/space-cache.js";
 import { state } from "../../models/state.js";
 import { withVersion } from "../../models/versions.js";
@@ -53,7 +53,7 @@ export async function readyOffers(offers) {
 		if (o.found) out.push(o); // found already, by Orbit itself (models/orbit-alone.js)
 		else if (o.do === "find" || o.do === "gather") {
 			const may = state.notes.filter(mayAsk);
-			out.push({ ...o, found: findCards(o.words, (words) => searchNotes(may, words), o.do === "gather" ? MAX_GATHER : MAX_FOUND).map((n) => n.id) });
+			out.push({ ...o, found: findCards(o.words, (words) => bestFirst(searchNotes(may, words), words), o.do === "gather" ? MAX_GATHER : MAX_FOUND).map((n) => n.id) });
 		} else if (o.do === "lost") out.push(await lostOffer(o));
 		else if (o.do === "near") {
 			await readNear();
