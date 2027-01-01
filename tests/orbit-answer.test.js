@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { answerBlocks, spans } from "../src/models/orbit-answer.js";
+import { arriveTimes } from "../src/models/orbit-pace.js";
 import { cleanOffers, findCards, offersFrom } from "../src/models/orbit-offers.js";
 
 test("an answer becomes paragraphs, lists, code, callouts and quotes", () => {
@@ -62,4 +63,15 @@ test("an Index from a search needs a name and words, and keeps up to a hundred c
 	assert.equal(kept.length, 2);
 	assert.equal(kept[0].found.length, 100);
 	assert.deepEqual(kept[1], { id: "2", do: "lost", found: ["a", "b"], homes: { a: "i1" } });
+});
+
+test("an answer starts at ten words a second and gets faster; a skeleton shows for 3 to 5 seconds", () => {
+	const { parts: [words, code, more], boxes, end } = arriveTimes([10, "piece", 300], [0, 2, 30]);
+	assert.deepEqual(words.slice(0, 2), [0, 100]);
+	const gaps = more.slice(1).map((t, i) => t - more[i]);
+	assert.ok(gaps[0] < 100 && gaps.at(-1) === 25);
+	assert.equal(code.end - code.start, 3000);
+	assert.ok(code.start >= words.at(-1) && more[0] === code.end && end > more.at(-1));
+	assert.deepEqual(boxes.map((b) => b.end - b.start), [3000, 4000, 5000]);
+	assert.ok(boxes.every((b) => b.start === end));
 });

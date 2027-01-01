@@ -3,6 +3,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "@playwright/test";
 
+// Answers are there at once with less motion; how they come in has its own test.
+test.use({ contextOptions: { reducedMotion: "reduce" } });
+
 const at = "2026-12-20T08:00:00.000Z";
 const card = (id, more) => ({ id, title: "", body: "", createdAt: at, updatedAt: at, dayKey: "2026-12-20", tags: [], ...more });
 const CARDS = [
@@ -432,4 +435,27 @@ test("once a week a new chat starts with a look back, until it is skipped", asyn
 	await expect(panel.getByRole("button", { name: "Find lost cards" })).toBeVisible();
 	await expect(panel.getByText("2 cards saved")).toBeHidden();
 	expect(asked).toHaveLength(0);
+});
+
+test("a new answer comes in word by word, then a skeleton, then its box; a tap shows it all", async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: "no-preference" });
+	await open(page, { answer: { status: 200, json: { answer: "Here is a short note for the trip you asked me about.", actions: [{ do: "create", cards: [], title: "Packing", text: "- [ ] Jacket", words: "" }], replies: [], notes: [] } } });
+	await face(page).click();
+	const panel = chat(page);
+	const send = async () => {
+		await panel.getByRole("textbox", { name: "Message to Orbit" }).fill("Plan it");
+		await panel.getByRole("button", { name: "Send" }).click();
+		await expect(panel.locator(".orbit-fade").first()).toBeVisible();
+	};
+	const save = panel.getByRole("button", { name: "Save note" }).last();
+	await send();
+	await expect(save).toBeHidden();
+	await expect(panel.locator(".orbit-skeleton")).toBeVisible();
+	await expect(save).toBeHidden();
+	await expect(save).toBeVisible({ timeout: 8000 });
+	await expect(panel.locator(".orbit-skeleton")).toBeHidden();
+	await send();
+	await panel.locator(".orbit-chat__answer").filter({ has: page.locator(".orbit-fade") }).first().click();
+	await expect(save).toBeVisible({ timeout: 500 });
+	await expect(panel.locator(".orbit-skeleton")).toHaveCount(0);
 });

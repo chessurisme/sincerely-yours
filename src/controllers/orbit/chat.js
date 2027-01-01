@@ -20,6 +20,7 @@ import { cardWall } from "../../views/canvas/card-wall.js";
 import { openDatePicker } from "../../views/components/datepicker.js";
 import { showSheet, toast } from "../../views/components/sheet.js";
 import { coarsePointer, computer } from "../../views/media-queries.js";
+import { arriving } from "../../views/orbit/arrive.js";
 import { pokeOrbit, showOrbit } from "../../views/orbit/alive.js";
 import { buildChat, emptyCards, paintCard, paintList, paintName, paintPicked, paintTalk, showPart } from "../../views/orbit/chat.js";
 import { renderThread } from "../../views/thread/thread.js";
@@ -45,7 +46,7 @@ let closedAt = 0;
 let inPage = false; // it fills its own page (#/chat), not a window over the app
 let inTrash = false; // the list shows the Trash
 let weekOn = false; // the weekly look back shows over a new chat
-let fresh = ""; // the answer that just came: its words fade in once
+let fresh = ""; // the answer that just came: it comes in bit by bit, once
 // In lists of found cards, by the offer's ID: the cards ticked, and whether the whole list is shown.
 const ticks = new Map();
 const opened = new Set();
@@ -581,7 +582,10 @@ function build() {
 		if (b?.dataset.look) return preview(b.dataset.look);
 		if (b?.dataset.off) return setPicked(draftOf(current).cards.filter((id) => id !== b.dataset.off));
 		const tile = e.target.closest(".cv-wall .tile");
-		if (tile && addCards([tile.dataset.card])) openIn(current);
+		if (tile && addCards([tile.dataset.card])) return openIn(current);
+		// A tap on an answer still coming in shows the rest of it at once.
+		const talk = e.target.closest(".orbit-chat__talk");
+		if (talk && !b && arriving(talk)) paint({ stay: true });
 	});
 	panel.addEventListener("change", (e) => {
 		const { tick, offer } = e.target.dataset;

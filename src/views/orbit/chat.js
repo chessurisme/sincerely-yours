@@ -11,6 +11,8 @@ import { state } from "../../models/state.js";
 import { dayShortLabel } from "../../utils/dates.js";
 import { clockTime } from "../../utils/format.js";
 import { tileEl } from "../cards/card.js";
+import { reduceMotion } from "../media-queries.js";
+import { arrive } from "./arrive.js";
 import { answerEl, button, el, icon, keepEl, offerEl, repliesEl, weekEl } from "./pieces.js";
 
 /** The frame, hidden until it is opened. */
@@ -103,7 +105,7 @@ function cardsRow(ids, options) {
 }
 
 /**
- * One message. For Orbit's: `fresh`, it came just now, so its words fade in; `titles`, the
+ * One message. For Orbit's: `fresh`, it came just now, so it comes in bit by bit (arrive.js); `titles`, the
  * names of the chat's cards; `last`, nothing was said after it, so its quick replies still
  * fit; `list(offer)` gives what a list of found cards needs (pieces.js).
  */
@@ -111,11 +113,12 @@ function turnEl(t, { fresh = false, titles = [], last = false, list } = {}) {
 	const row = el("div", `orbit-chat__turn orbit-chat__turn--${t.who}`);
 	row.append(el("span", "sr-only", t.who === "me" ? "You:" : `${orbitName()}:`));
 	if (t.cards?.length) row.append(cardsRow(t.cards));
-	if (t.text) row.append(t.who === "me" ? el("p", "orbit-chat__said", t.text) : answerEl(t.text, { titles, fresh }));
+	if (t.text) row.append(t.who === "me" ? el("p", "orbit-chat__said", t.text) : answerEl(t.text, { titles }));
 	for (const o of t.offers || []) row.append(offerEl(o, list(o)));
 	// A box under it is its own thing to keep, and a question of Orbit's is not an answer.
 	if (t.who === "orbit" && !t.offers?.length && !t.replies?.length) row.append(keepEl(t));
 	if (last && t.replies?.length) row.append(repliesEl(t.replies));
+	if (fresh && !reduceMotion.matches) arrive(row);
 	return row;
 }
 

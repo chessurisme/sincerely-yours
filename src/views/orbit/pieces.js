@@ -35,32 +35,6 @@ export function button(label, { tone = "soft", glyph = "", data = {}, disabled =
 
 // ---- Words ----
 
-/** Words fade in one after another; a long answer fades faster, so it never takes more than this. */
-const FADE_MS = 2200;
-const WORD_MS = 45;
-
-/** Cuts the words under `box` into spans that fade in, in reading order; a code block or a picture comes in whole. */
-function fadeWords(box) {
-	const walk = document.createTreeWalker(box, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-		acceptNode: (n) => (n.nodeType === 3 ? (n.data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) : n.matches(".orbit-code, .icon") ? NodeFilter.FILTER_ACCEPT : n.parentElement?.closest(".orbit-code") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP),
-	});
-	const found = [];
-	while (walk.nextNode()) if (!walk.currentNode.parentElement.closest(".orbit-code")) found.push(walk.currentNode);
-	const steps = [];
-	for (const n of found) {
-		if (n.nodeType === 1) {
-			n.classList.add("orbit-fade");
-			steps.push(n);
-			continue;
-		}
-		const words = n.data.split(/(?<=\s)(?=\S)/).map((w) => el("span", "orbit-fade", w));
-		n.replaceWith(...words);
-		steps.push(...words);
-	}
-	const gap = Math.min(WORD_MS, FADE_MS / Math.max(1, steps.length));
-	steps.forEach((s, i) => (s.style.animationDelay = `${Math.round(i * gap)}ms`));
-}
-
 const TAG = { strong: "strong", em: "em", code: "code" };
 function write(box, text, titles) {
 	for (const s of spans(text, titles)) box.append(s.as ? el(TAG[s.as], "", s.text) : document.createTextNode(s.text));
@@ -116,11 +90,10 @@ function blockEl(b, titles) {
 	return write(el("p", b.kind === "h" ? "orbit-chat__head" : ""), b.text, titles);
 }
 
-/** An answer. `titles` are its chat's cards, slanted where it names them; `fresh`: it just came, so its words fade in. */
-export function answerEl(text, { titles = [], fresh = false } = {}) {
+/** An answer. `titles` are its chat's cards, slanted where it names them. */
+export function answerEl(text, { titles = [] } = {}) {
 	const box = el("div", "orbit-chat__answer");
 	box.append(...answerBlocks(text).map((b) => blockEl(b, titles)));
-	if (fresh) fadeWords(box);
 	return box;
 }
 
