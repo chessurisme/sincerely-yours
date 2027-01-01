@@ -1,0 +1,17 @@
+/* A saved web page (views/html-preview.js): what is off and the way to its
+   code, over the page itself. Its room is white, as a browser's is. */
+.fileview__page-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sp-sm);
+	width: 100%;
+	color: var(--gray);
+	font: 500 var(--fs-label) / var(--lh-ui) var(--f-sans);
+}
+.fileview__page-head p {
+	margin: 0;
+}
+.fileview__page-head .subs-view__toggle {
+	flex: none;
+}
