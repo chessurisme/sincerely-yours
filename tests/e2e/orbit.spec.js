@@ -2,6 +2,7 @@
 // answers, notes, the list, deleting). The AI and Google are stood in for.
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "@playwright/test";
+import { settle } from "./settle.js";
 
 const at = "2026-12-20T08:00:00.000Z";
 const card = (id, more) => ({ id, title: "", body: "", createdAt: at, updatedAt: at, dayKey: "2026-12-20", tags: [], ...more });
@@ -50,6 +51,7 @@ test("Settings > Orbit: a look, a color, an extra and its color, kept", async ({
 	await look.getByRole("radio", { name: "Garden" }).click();
 	await page.getByRole("radiogroup", { name: "Extra", exact: true }).getByRole("radio", { name: "Nerd Glasses" }).click();
 	await page.getByRole("radiogroup", { name: "Extra color" }).getByRole("radio", { name: "Blue" }).click();
+	await settle(page);
 	expect((await new AxeBuilder({ page }).include('[data-page="orbit"]').analyze()).violations).toEqual([]);
 	await page.reload();
 	await expect(look.getByRole("radio", { name: "Garden" })).toBeChecked();
@@ -80,6 +82,7 @@ test("a question goes with the picked card, and the chat, its notes and its card
 	expect(asked[0].body.cards.map((c) => c.title)).toEqual(["Trip to Baguio", "Lola's adobo"]);
 	expect(asked[0].body.cards[0].text).toContain("[x] Pack a jacket");
 	await expect(panel.getByText("Orbit's notes (1)")).toBeVisible();
+	await settle(page);
 	expect((await new AxeBuilder({ page }).include("#orbit-chat").analyze()).violations).toEqual([]);
 
 	// A card can be looked at and ticked; its link goes nowhere.
@@ -118,6 +121,7 @@ test("a chat can be deleted from the list, and brought back", async ({ page }) =
 	await panel.getByRole("button", { name: "All chats" }).click();
 	// The newest goes on; the one before it is done, by itself.
 	await expect(panel.getByRole("heading", { level: 3 })).toHaveText(["Chats", "Done"]);
+	await settle(page);
 	expect((await new AxeBuilder({ page }).include("#orbit-chat").analyze()).violations).toEqual([]);
 	await panel.getByRole("button", { name: "Move to Trash: First subject" }).click();
 	await expect(panel.locator(".orbit-chat__row")).toHaveCount(1);
@@ -231,6 +235,7 @@ test("an answer's pieces: code to copy, a callout, a note to save, quick replies
 	await expect(panel.locator(".orbit-code code")).toHaveText("let bus = 1;");
 	await expect(panel.getByRole("button", { name: "Copy" })).toBeVisible();
 	await expect(panel.locator(".orbit-callout")).toContainText("Go early");
+	await settle(page);
 	expect((await new AxeBuilder({ page }).include("#orbit-chat").analyze()).violations).toEqual([]);
 	// Nothing was made or deleted by the answer itself.
 	const titles = () => page.evaluate(() => new Promise((done) => { const r = indexedDB.open("sincerely-yours"); r.onsuccess = () => { const q = r.result.transaction("notes").objectStore("notes").getAll(); q.onsuccess = () => { r.result.close(); done(q.result.map((n) => n.title).sort()); }; }; }));
@@ -259,6 +264,7 @@ test("cards it finds can be ticked and added to the chat, never a private one", 
 	await expect(panel.locator("[data-tick]")).toHaveCount(5);
 	await panel.getByRole("button", { name: "Show 4 more" }).click();
 	await expect(panel.locator("[data-tick]")).toHaveCount(9);
+	await settle(page);
 	expect((await new AxeBuilder({ page }).include("#orbit-chat").analyze()).violations).toEqual([]);
 	await panel.getByRole("checkbox", { name: "Pick Lola's adobo" }).check();
 	await panel.getByRole("button", { name: "Add 1 card" }).click();
@@ -301,6 +307,7 @@ test("the chat is a main tab in Canvas's place, under the name it was given, and
 	await expect(panel).toBeVisible();
 	await expect(places.getByRole("button", { name: "Luna" })).toHaveAttribute("aria-current", "page");
 	await expect(panel.getByRole("button", { name: "Close" })).toBeHidden();
+	await settle(page);
 	expect((await new AxeBuilder({ page }).include('[data-page="chat"]').analyze()).violations).toEqual([]);
 	await panel.getByRole("textbox", { name: "Message to Luna" }).fill("Hello");
 	await panel.getByRole("button", { name: "Send" }).click();
