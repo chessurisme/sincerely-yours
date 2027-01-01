@@ -322,6 +322,9 @@ export const pairScores = (ids, weights) => ask("pairs", { ids, weights });
 /** A lens's nearest cards across the whole on-device index, without running the AI. */
 export const relatedEntries = (from, { mix, picturesOnly = false, types = null } = {}) => ask("neighbors", { from, mix, picturesOnly, types });
 
+/** The same with a few surprises: { near, surprises }, or null for a card with no numbers here. */
+export const relatedAndSurprises = (from, { mix, picturesOnly = false, types = null } = {}) => ask("around", { from, mix, picturesOnly, types });
+
 /** Cards that fit some words: the text model and the picture model both read them. */
 export async function vibeSearch(words, { picturesOnly = false } = {}) {
 	const [meaning] = await ai.call("texts", { texts: [words] });

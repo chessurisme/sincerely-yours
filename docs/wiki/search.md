@@ -65,6 +65,7 @@ is:private                 cards tagged private, nsfw or hidden (models/private-
                            they show in no other search unless it names one of those words
 title:word                 only in the title
 is:main  is:nested         cards that sit on no other card, or only those that do
+is:lost                    cards nothing leads to (wiki: same-space)
 format:pdf                 a kind of file on the card, its pictures' too
 text:car                   only in the note's text, or the words read in its pictures
 object:car                 what its pictures show: their captions, the summary and the tags

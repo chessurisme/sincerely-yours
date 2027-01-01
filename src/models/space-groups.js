@@ -7,6 +7,7 @@ import { dayKey } from "../utils/dates.js";
 import { cardEmotions } from "./feelings.js";
 import { shortId } from "./note-links.js";
 import { shortName } from "./on-this-day.js";
+import { isPrivate } from "./private-cards.js";
 import { noteByShort, rowFor } from "./space-cache.js";
 import { NONE } from "./space-score.js";
 import { state } from "./state.js";
@@ -97,7 +98,7 @@ export function tightGroups(ids, rowOf) {
 export function nebulas() {
 	if (state.notes.length < SPACE_MIN_CARDS) return [];
 	const listed = new Set(state.indexes.flatMap((x) => x.entries.filter((e) => e.kind === "note").map((e) => e.id)));
-	const free = state.notes.filter((n) => !listed.has(n.id) && rowFor(shortId(n))).map(shortId);
+	const free = state.notes.filter((n) => !listed.has(n.id) && !isPrivate(n) && rowFor(shortId(n))).map(shortId);
 	return tightGroups(free, rowFor).map((g) => ({ notes: g.ids.map(noteByShort).filter(Boolean), score: g.score }));
 }
 
@@ -164,10 +165,10 @@ export function lostStar(kept, now = new Date()) {
 	if (kept && kept.day === today) {
 		const note = state.notes.find((n) => n.id === kept.id);
 		const near = state.notes.find((n) => n.id === kept.near);
-		return note ? { note, near, day: today } : null;
+		return note && !isPrivate(note) ? { note, near, day: today } : null;
 	}
 	const since = now.getTime() - 3 * 86400000;
-	const recent = state.notes.filter((n) => Date.parse(n.createdAt) >= since);
+	const recent = state.notes.filter((n) => Date.parse(n.createdAt) >= since && !isPrivate(n));
 	if (!recent.length) return null;
 	const newestDay = recent.reduce((d, n) => (n.dayKey > d ? n.dayKey : d), "");
 	const fresh = recent.filter((n) => n.dayKey === newestDay);
@@ -176,7 +177,7 @@ export function lostStar(kept, now = new Date()) {
 		for (const n of fresh) {
 			for (const e of (rowFor(shortId(n)) || {}).all || []) {
 				const old = noteByShort(e.to);
-				if (!old || now.getTime() - Date.parse(old.createdAt) < minAge) continue;
+				if (!old || isPrivate(old) || now.getTime() - Date.parse(old.createdAt) < minAge) continue;
 				if (!best || e.s > best.s) best = { note: old, near: n, s: e.s };
 			}
 		}

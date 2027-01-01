@@ -14,7 +14,7 @@ import { createIndex, freeIndexName } from "../models/indexes.js";
 import { listsFor, onCacheChange, rowFor } from "../models/space-cache.js";
 import { cardsToGo, isPictureCard, parseSpace, spaceReady } from "../models/space.js";
 import { state } from "../models/state.js";
-import { models, relatedEntries, vibeSearch } from "../services/space/index.js";
+import { models, relatedAndSurprises, vibeSearch } from "../services/space/index.js";
 import { showSheet, toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
 import { home } from "../views/elements.js";
@@ -184,7 +184,7 @@ async function seeConnections() {
 
 export function initSameSpace() {
 	onVibeSearch((words, redraw) => { vibeSearch(words, { picturesOnly: false }).then((entries) => setVibeResult(words, entries)).catch((e) => { report("The feeling search did not work", e, { level: "warn", part: "Same Space" }); setVibeResult(words, "failed"); }).finally(redraw); }, () => !!models.text);
-	onLensSearch((id, options) => relatedEntries(id, options));
+	onLensSearch((id, options) => relatedAndSurprises(id, options));
 	peek = document.createElement("aside");
 	peek.className = "space-peek";
 	peek.hidden = true;
@@ -247,7 +247,7 @@ export function initSameSpace() {
 	// Lists changed (a card placed, a sync): a Same Space search on screen shows them.
 	onCacheChange(() => {
 		forgetVibes();
-		if (!parseSpace(state.query)) return;
+		if (!parseSpace(state.query) && !/\bis:(?:lost|lonely)\b/.test(state.query)) return;
 		clearTimeout(redrawTimer);
 		redrawTimer = setTimeout(() => renderThread({ searching: true, keepScroll: true }), 600);
 	});

@@ -9,6 +9,7 @@ import { nebulas, nebulaTitle } from "../../models/space-groups.js";
 import { cacheSize } from "../../models/space-cache.js";
 import { isPictureCard, spaceReady } from "../../models/space.js";
 import { shortName } from "../../models/on-this-day.js";
+import { notesMatching } from "../../models/search.js";
 import { state } from "../../models/state.js";
 import { cancelDownload, checkModels, downloadModels, expectedMB, modelBytes, models, onMobileData } from "../../services/space/index.js";
 import { hideSheet, showSheet, toast } from "../../views/components/sheet.js";
@@ -17,6 +18,7 @@ import { $ } from "../../views/dom.js";
 import { renderAiPage } from "../../views/settings/ai.js";
 import { forgetSpace, rebuildSpace, setSpaceSetting, spaceProgress, spaceSettings, startSpace } from "../space-indexer.js";
 import { parseHash } from "../route.js";
+import { openSpaceSearch } from "../search.js";
 import { markDirty } from "../sync.js";
 
 let bytes = 0;
@@ -46,6 +48,7 @@ export function renderAi() {
 			wifiOnly: spaceSettings.wifiOnly,
 			lostStar: spaceSettings.lostStar,
 			nebulas: onPage && models.text ? nebulas().length : 0,
+			lost: onPage && models.text ? notesMatching(state.notes, "is:lost").length : 0,
 			bytes,
 			waiting,
 		});
@@ -283,6 +286,7 @@ export function initSettingsAi() {
 	$("#space-rebuild-btn").addEventListener("click", confirmRebuild);
 	$("#space-delete-btn").addEventListener("click", confirmDelete);
 	$("#space-nebulas-btn").addEventListener("click", showNebulas);
+	$("#space-lost-btn").addEventListener("click", () => openSpaceSearch("is:lost"));
 	initAiHistory();
 	initFeelings();
 	for (const ev of ["sy-space-model", "sy-space-progress", "sy-space-settings", "sy-space-ready"]) window.addEventListener(ev, renderAi);

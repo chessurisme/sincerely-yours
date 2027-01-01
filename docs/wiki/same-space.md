@@ -52,6 +52,15 @@ A canvas has nothing for Tab to land on, so each star is also a real button in a
 - Connect to selects card types through the search's `type:` chip; photos start in Only photos (`+images`). The worker filters kinds before taking its shortlist. `models/space-mood.js` compares saved atmosphere cues; the math worker searches the whole index for each lens. The closest cards show from the saved list at once, then the worker's answer takes over (`views/thread/space.js`). When cards change, the old answer stays up until the new one comes: falling back to the saved list in between shuffled the cards twice, and a words search went blank. Eight-signal connection entries still accept old seven-signal backups (`models/space-score.js`).
 - The applied case study and its limits are in `docs/same-space-connections.md`.
 
+## Why, surprises and lost cards
+
+- **Why.** Under each card: the one or two strongest reasons it is near, with the tag's or Index's name when there is one ("Both tagged tea"). The map's star card says the same (`models/space-why.js: whyWords`). It never names a private tag. The words belong to one drawing: a kept tile loses them in the next search (`views/thread/day-groups.js: sayWhy`).
+- **Surprises.** Up to three cards close in idea but saved 180 days or more apart, or of another kind, that no tag, Index or link joins (`models/space-score.js: surprisesOf`). The closest cards crowd these out of any list, so the worker looks for them past it (`math-worker.js: around`). They sit after the 3rd, 8th and 13th card (`views/thread/space.js`), marked ✦ Surprise. None when the search has a type, words or Only photos. The map leaves them out.
+- **Lost cards.** `is:lost` finds cards that are placed but have no card alike on their list (`models/lost-cards.js`, by the same measure as Nebulas), are in no Index, have no link either way, no notes, and no pin. A card not placed yet is not lost. It is in the search guide, after `is:`, and in Settings > AI with its count. The list follows the connections as they change, so its search never narrows from the last one.
+- **Private cards** stay out of Same Space's cards, its map, Nebulas and the lost star, unless the search asks for them or it starts from a private card.
+
+Files: `models/space-why.js`, `models/lost-cards.js`, `models/space-groups.js`, `views/thread/space.js`
+
 ## How close two cards are (`models/space-score.js`)
 
 Same Space: how close two cards are, and the lists of nearest cards. Pure math, no DOM and no app state, so the math worker (`services/space/math-worker.js`) and the tests can use it as it is.

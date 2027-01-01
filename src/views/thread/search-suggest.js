@@ -26,7 +26,7 @@ function chip(cls, label, iconHTML, data) {
 }
 
 // The finer filters, said in words ("on:last-week" reads "Last week").
-const OP_WORDS = { is: { done: "Done", unread: "Not done yet", pinned: "Pinned", link: "Links", mine: "Written by you", untagged: "No tags", unlisted: "In no Index", unboxed: "In no Index", main: "No nested cards", nested: "Nested cards" } };
+const OP_WORDS = { is: { done: "Done", unread: "Not done yet", pinned: "Pinned", link: "Links", mine: "Written by you", untagged: "No tags", unlisted: "In no Index", unboxed: "In no Index", main: "No nested cards", nested: "Nested cards", lost: "Lost cards" } };
 const spoken = (s) => s.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 /**

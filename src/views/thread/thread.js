@@ -21,6 +21,7 @@ import { cardRects, cardResize, columnCount, flipCards, layoutCards, layoutDay, 
 import { THEMES_EVERY } from "../../models/door.js";
 import { arriveTile } from "./arrivals.js";
 import { lostStarEl } from "./lost-star.js";
+import { cacheSize } from "../../models/space-cache.js";
 import { spaceBarEl, spaceEmptyText, spaceResults, spaceView } from "./space.js";
 import { searchSpace } from "./search.js";
 import { alert, log, metric } from "../../models/telemetry.js";
@@ -254,9 +255,10 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 	const close = !!q && !space && lastSearchWasClose();
 	// Close matches don't hold the words as typed: nothing to mark.
 	const asked = q && !close ? parseQuery(q) : null;
+	const lost = !!asked && asked.is.includes("lost");
 	searchWords = asked ? [...asked.words, ...asked.hues.map((h) => h.word), ...asked.any.flat(), ...asked.texts] : [];
 	if (searching) {
-		const key = `${q ? "?" : ""}${close ? "~" : ""}${space ? `${q}|${spaceView.lean}|${space.status}|${(searchSpace() && searchSpace().trail || []).length}` : ""}${searchWords.join(",")}|${visible.map((n) => n.id).join(" ")}`;
+		const key = `${q ? "?" : ""}${close ? "~" : ""}${space ? `${q}|${spaceView.lean}|${space.status}|${[...(space.why?.values() || [])].map((w) => w.words).join()}|${(searchSpace() && searchSpace().trail || []).length}` : ""}${searchWords.join(",")}|${visible.map((n) => n.id).join(" ")}`;
 		// The same cards as before: nothing to draw.
 		if (drawn && drawn.notes === state.notes && drawn.key === key) return;
 		drawn = { notes: state.notes, key };
@@ -298,20 +300,20 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 	if (!visible.length) {
 		threadInner.classList.add("thread__inner--empty");
 		threadInner.innerHTML = `<div class="empty">${star("empty__star", 79, 77)}<p></p></div>`;
-		threadInner.querySelector(".empty p").textContent = space ? spaceEmptyText(space) : "Nothing matches that search.";
+		threadInner.querySelector(".empty p").textContent = space ? spaceEmptyText(space) : lost ? (cacheSize() ? "No lost cards here." : "Lost cards show once Same Space has placed your cards.") : "Nothing matches that search.";
 		if (space) threadInner.prepend(spaceBarEl(space, (searchSpace() && searchSpace().trail || []).length));
 		thread.scrollTop = 0;
 		syncDoor();
 		return;
 	}
 
-	const opts = { keep: true, reuse: searching };
-	// A spelling slip was forgiven: say so over the cards.
-	if (close) {
+	const opts = { keep: true, reuse: searching, why: space?.why };
+	// A spelling slip was forgiven, or these are the lost cards: say so over the cards.
+	if (close || lost) {
 		const note = document.createElement("p");
 		note.className = "search-close";
 		note.setAttribute("role", "status");
-		note.textContent = "Nothing has those exact words. Here are close matches.";
+		note.textContent = lost ? "Nothing leads to these cards. Link one, add it to an Index, or let it go." : "Nothing has those exact words. Here are close matches.";
 		threadInner.append(note);
 	}
 	let shown = Math.min(visible.length, FIRST_CARDS, columnCount() * FIRST_PER_COLUMN);
@@ -367,8 +369,8 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 	const themeBar = q && !space ? themeBarEl(q, visible.length) : null;
 	if (themeBar) frag.prepend(themeBar);
 	// Today's lost star (Settings > AI): an old card close to what was saved today.
-	const lost = q ? null : lostStarEl();
-	if (lost) frag.prepend(lost);
+	const lostStar = q ? null : lostStarEl();
+	if (lostStar) frag.prepend(lostStar);
 	// Shown once a picture couldn't load offline (views/offline.js).
 	const more = Object.assign(document.createElement("p"), { className: "offline-more", textContent: "Some older pictures are waiting. Go online to see them.", hidden: true });
 	const end = document.createElement("div");

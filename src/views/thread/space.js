@@ -9,6 +9,8 @@ import { searchNotes } from "../../models/search.js";
 import { resort } from "../../models/space-score.js";
 import { feelingsVersion } from "../../models/feelings.js";
 import { noteByShort, rowFor } from "../../models/space-cache.js";
+import { surpriseWords, whyWords } from "../../models/space-why.js";
+import { isPrivate } from "../../models/private-cards.js";
 import { isPictureCard, parseSpace, withoutSpace } from "../../models/space.js";
 import { shortName } from "../../models/on-this-day.js";
 import { TYPE_LABEL } from "../../models/card-types.js";
@@ -41,8 +43,10 @@ export const spaceView = { lean: "mix" };
 // moves on and each is asked for again, but the old answer shows until the new one
 // comes: going back to the saved shortlist in between shuffled the cards twice.
 const vibes = new Map(); // words -> { got: entries | "pending" | "failed", run }
-const lenses = new Map(); // card/lens -> { got: entries | null, run }; the cached shortlist shows while the worker first searches
+const lenses = new Map(); // card/lens -> { got: { near, surprises } | null, run }; the cached shortlist shows while the worker first searches
 const LENSES_KEPT = 30;
+// Surprises come after this many of the closest cards, so the first ones are always the closest.
+const SURPRISES_AFTER = [3, 8, 13];
 let lensRun = 0;
 let moodVersion = -1;
 
@@ -58,7 +62,9 @@ export function spaceResults(q, redraw) {
 	const sp = parseSpace(q);
 	if (!sp) return null;
 	const rest = withoutSpace(q);
-	const keep = (notes) => (rest ? searchNotes(notes, rest) : notes);
+	// Private cards stay out, as in any search, unless it asks for them or starts from one.
+	const open = sp.id && isPrivate(noteByShort(sp.id));
+	const keep = (notes) => (rest ? searchNotes(notes, rest) : open ? notes : notes.filter((n) => !isPrivate(n)));
 	if (sp.words) {
 		if (!hasModel()) return { sp, notes: [], start: null, status: "nomodel" };
 		const known = vibes.get(sp.words);
@@ -76,6 +82,7 @@ export function spaceResults(q, redraw) {
 	if (!row) return { sp, notes: [], start, status: start ? "unplaced" : "empty" };
 	const images = !!sp.images;
 	const weights = LEANS[spaceView.lean] || SPACE_WEIGHTS;
+	let surprises = [];
 	let list = (images ? row.images : row.all) || [];
 	{
 		list = resort(list, weights);
@@ -88,24 +95,35 @@ export function spaceResults(q, redraw) {
 			lenses.set(key, { got: old, run });
 			if (lenses.size > LENSES_KEPT) lenses.delete(lenses.keys().next().value);
 			requestLens(sp.id, { mix: weights, picturesOnly: images, types: type ? [type] : null })
-				.then((entries) => { if (run === lensRun) lenses.set(key, { got: entries || old, run }); })
+				.then((found) => { if (run === lensRun) lenses.set(key, { got: found || old, run }); })
 				.catch(noted("The closest cards could not be looked up", { part: "Same Space" }))
 				.finally(() => { if (run === lensRun) redraw(); });
 		}
 		const full = lenses.get(key).got;
-		if (Array.isArray(full)) list = full;
+		if (full) list = full.near;
+		if (full && !rest) surprises = full.surprises;
 	}
+	const why = new Map(); // note -> { words, surprise? }, what shows under its card
 	const notes = [];
 	for (const e of list) {
 		const n = noteByShort(e.to);
 		if (!n || n === start || e.s < SPACE_MATCH_MIN || (images && !isPictureCard(n))) continue;
 		notes.push(n);
+		if (start) why.set(n, { words: whyWords(e, start, n, weights) });
 	}
 	const near = keep(notes).slice(0, SPACE_SHOWN);
+	if (start) {
+		const finds = keep(surprises.map((e) => noteByShort(e.to)).filter((n) => n && n !== start && !near.includes(n)));
+		finds.forEach((n, i) => {
+			if (near.length < SURPRISES_AFTER[i] + i) return;
+			near.splice(SURPRISES_AFTER[i] + i, 0, n);
+			why.set(n, { words: surpriseWords(start, n), surprise: true });
+		});
+	}
 	// The card Same Space was opened from heads its cards, so what they're
 	// near is always in sight. With nothing near it yet, the empty note shows instead.
 	const shown = near.length && start && (!images || isPictureCard(start)) ? [start, ...near] : near;
-	return { sp, notes: shown, start, status: near.length ? "ok" : "empty", images };
+	return { sp, notes: shown, start, status: near.length ? "ok" : "empty", images, why };
 }
 
 /** Asks for every answer again when it is next shown (the cards changed). */

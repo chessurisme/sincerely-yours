@@ -119,6 +119,12 @@ export const HELP = {
 		],
 		tip: "No nebulas yet? Save more cards, or wait until they're all placed.",
 	},
+	"lost-cards": {
+		title: "Lost cards",
+		lead: "Cards that nothing else leads to.",
+		points: ["No other card is like them, and they're in no Index.", "They aren't linked or pinned, and have no notes on them.", "Link one, add it to an Index, or let it go."],
+		tip: "You can also search for is:lost.",
+	},
 	rebuild: {
 		title: "Rebuild Same Space",
 		lead: "Works out every card's close cards again, from the start.",
