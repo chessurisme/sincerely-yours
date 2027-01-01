@@ -1,5 +1,6 @@
 // Any other web page: the article on it, or the page's title, description
 // and picture, read by Firecrawl or for free.
+import { withoutFluff } from "../../models/summary.js";
 import { bareSrc } from "../../utils/picture-width.js";
 import { splitByline, SUBSTACK_CHROME, trimLeftovers } from "../../utils/article-text.js";
 import { cleanContent, defuddle, textLength, trimEdges } from "./clean-page.js";
@@ -422,7 +423,7 @@ async function webFromFirecrawl(url, hint = "") {
 		license: "",
 		title,
 		description: /\p{L}/u.test(description) ? description : "",
-		summary: (j.summary || "").trim(),
+		summary: withoutFluff(j.summary),
 		tags: Array.isArray(j.tags) ? j.tags : [],
 		url: finalUrl,
 		lang: (m.language || dm.language || "").split(/[-_]/)[0].toLowerCase(),

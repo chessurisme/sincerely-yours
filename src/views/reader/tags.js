@@ -1,18 +1,39 @@
 // Summary and tags.
 //
-// Under a card, before its metadata: the one-paragraph summary Gemini (or
-// Firecrawl) wrote, a book's or film's plot, then the note's tags. A link card's type is
+// Under a card, before its metadata: the summary Gemini (or
+// Firecrawl) wrote, one sentence and its points (models/summary.js), a book's or film's plot, then the note's tags. A link card's type is
 // its first tag and can't be removed. Tapping a tag searches for it.
 import { TYPE_LABEL, typeIcon } from "../../models/card-types.js";
 import { cardType, plotLabel } from "../../models/note.js";
+import { markdownToCardHTML } from "../../utils/markdown.js";
+import { labelCheckbox } from "../cards/card.js";
 import { $ } from "../dom.js";
 import { paintPrivate } from "../private-chip.js";
 import { readerSummary, readerTags } from "./elements.js";
 
+// Nothing in a summary may load from outside: its words can come from a web page.
+const LOADS = "img, picture, video, audio, source, iframe, svg image";
+
+/** A summary drawn, its boxes ready to tick (controllers/reader/summary-edit.js). Built in a template, where nothing loads. */
+function summaryParts(text) {
+	const t = document.createElement("template");
+	t.innerHTML = markdownToCardHTML(text);
+	t.content.querySelectorAll(LOADS).forEach((x) => x.remove());
+	// A box in a table stays as it is: only a list's boxes are counted (utils/markdown.js: setCheckboxInMarkdown).
+	[...t.content.querySelectorAll('input[type="checkbox"]')].filter((box) => !box.closest("table")).forEach((box, i) => {
+		box.disabled = false;
+		box.dataset.summaryBox = String(i);
+		labelCheckbox(box);
+	});
+	return t.content;
+}
+
 export function fillSummary(n) {
 	const text = (n.article ? n.article.summary : n.summary) || "";
 	readerSummary.hidden = !text;
-	$("#reader-summary-text").textContent = text;
+	$("#reader-summary-text").replaceChildren(text ? summaryParts(text) : "");
+	$("#reader-summary-again").hidden = !!n.aiLocked;
+	$("#reader-summary-edit").hidden = false;
 	// A card opened afresh shows its summary, never a half-written edit.
 	$("#reader-summary-text").hidden = false;
 	$("#reader-summary-form").hidden = true;

@@ -10,7 +10,7 @@ const list = (description) => ({ type: "array", items: { type: "string" }, descr
 
 // Every card: what it is, a summary and tags.
 const BASE = {
-	summary: { type: "string", description: "One plain paragraph (2-4 sentences) saying what this page is about. No preamble like 'This page'." },
+	summary: { type: "string", description: "One short sentence, at most 25 words, straight to the point: the thing itself, never 'This page' or 'This article explains'." },
 	tags: list("3 to 6 short lowercase topic tags, one or two words each, most specific first."),
 	title: str("The title of the main thing on the page (the article, recipe, product, book, film...), not the site name."),
 };

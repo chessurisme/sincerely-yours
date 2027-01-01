@@ -2,6 +2,7 @@
 // kept. It must keep all of each kind's fields: one it drops is gone on the other
 // device, and a card that loses its `article` turns into a long written note. The
 // fields of each kind: docs/wiki/data-formats.md.
+import { MAX_SUMMARY } from "./summary.js";
 import { cleanEmotions } from "../config/emotions.js";
 import { dayKey } from "../utils/dates.js";
 import * as att from "./attachments.js";
@@ -155,7 +156,7 @@ export function normalizeArticle(a, createdAt) {
 	}
 	if (["api", "firecrawl", "page", "file", "link", "saved-page"].includes(a.via)) out.via = a.via;
 	if (str(a.provider, 60)) out.provider = str(a.provider, 60);
-	if (str(a.summary, 2000)) out.summary = str(a.summary, 2000);
+	if (str(a.summary, MAX_SUMMARY)) out.summary = str(a.summary, MAX_SUMMARY);
 	// A music card's summary was written from its lyrics (models/lyrics-for-ai.js), so it isn't asked again.
 	if (a.lyricsRead === true && out.summary) out.lyricsRead = true;
 	// A summary the person wrote over is theirs: the AI never writes it again unasked.
@@ -269,7 +270,7 @@ export function normalizeNotes(arr) {
 		...(Array.isArray(n.feelings) ? { feelings: cleanEmotions(n.feelings) } : {}),
 		// A note's summary (its Send to AI, services/fill-card.js; a link card's is
 		// article.summary), and whether the person wrote it over (then the AI leaves it).
-		...(!n.article && typeof n.summary === "string" && n.summary.trim() ? { summary: n.summary.trim().slice(0, 2000), ...(n.summaryByHand === true ? { summaryByHand: true } : {}) } : {}),
+		...(!n.article && typeof n.summary === "string" && n.summary.trim() ? { summary: n.summary.trim().slice(0, MAX_SUMMARY), ...(n.summaryByHand === true ? { summaryByHand: true } : {}) } : {}),
 		// Never sent to the AI (the lock in its metadata's AI button).
 		...(n.aiLocked === true ? { aiLocked: true } : {}),
 		// A song's or recording's lyrics, written by the user.

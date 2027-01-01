@@ -101,7 +101,7 @@ function startCountdown(n) {
 }
 
 /** The sheet for a card already sent: what the AI gave it, Regenerate, lock. */
-function showSent(n) {
+export function showSent(n) {
 	const box = document.createElement("div");
 	const p = (t) => Object.assign(document.createElement("p"), { className: "sheet__text", textContent: t });
 	box.append(p("This card was already sent to the AI."));

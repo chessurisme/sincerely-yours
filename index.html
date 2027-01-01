@@ -2323,13 +2323,21 @@
 						<section class="reader__panel reader__summary" id="reader-summary" aria-labelledby="reader-summary-label" hidden>
 							<h2 class="reader__meta-label" id="reader-summary-label">
 								<svg class="icon icon--12" aria-hidden="true"><use href="#i-sparkles" /></svg>Summary
+								<button class="reader__summary-edit" id="reader-summary-again" type="button" aria-label="Write the summary again with AI" title="Write the summary again with AI">
+									<svg class="icon icon--12" aria-hidden="true"><use href="#i-refresh" /></svg>
+								</button>
 								<button class="reader__summary-edit" id="reader-summary-edit" type="button" aria-label="Edit the summary" title="Edit the summary">
 									<svg class="icon icon--12" aria-hidden="true"><use href="#i-pencil" /></svg>
 								</button>
 							</h2>
-							<p class="reader__summary-text" id="reader-summary-text"></p>
+							<div class="reader__summary-text" id="reader-summary-text"></div>
 							<form class="reader__summary-form" id="reader-summary-form" hidden>
-								<textarea class="reader__summary-input" id="reader-summary-input" rows="4" maxlength="2000" aria-label="Summary"></textarea>
+								<div class="reader__summary-lists" role="group" aria-label="Lists">
+									<button class="reader__summary-edit" type="button" data-summary-list="bullets" aria-label="Bullets" title="Bullets"><svg class="icon icon--16" aria-hidden="true"><use href="#i-list" /></svg></button>
+									<button class="reader__summary-edit" type="button" data-summary-list="numbers" aria-label="Numbered list" title="Numbered list"><svg class="icon icon--16" aria-hidden="true"><use href="#i-list-ordered" /></svg></button>
+									<button class="reader__summary-edit" type="button" data-summary-list="checkboxes" aria-label="Checkboxes" title="Checkboxes"><svg class="icon icon--16" aria-hidden="true"><use href="#i-list-checks" /></svg></button>
+								</div>
+								<textarea class="reader__summary-input" id="reader-summary-input" rows="4" maxlength="4000" aria-label="Summary"></textarea>
 								<div class="reader__summary-actions">
 									<button class="btn btn--outline" type="button" id="reader-summary-cancel">Cancel</button>
 									<button class="btn btn--dark" type="submit">Save</button>

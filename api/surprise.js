@@ -2,6 +2,7 @@
 // one warm line. Never sent: a note's own writing. The question is written here, so
 // the app can't send a prompt of its own. Stores nothing, logs nothing. See
 // docs/wiki/server-functions.md.
+import { summaryWords } from "../src/models/summary.js";
 import { aiHasRoom, aiName, aiReady, askJson } from "./_ai.js";
 import { checkQuota } from "./_per-caller.js";
 import { ALLOWED_ORIGIN } from "./_origin.js";
@@ -37,7 +38,7 @@ export default async function handler(req, res) {
 	const b = readBody(req);
 	const type = str(b.type, 30);
 	const title = str(b.title, 300).trim();
-	const summary = str(b.summary, 1500).trim();
+	const summary = summaryWords(str(b.summary, 4000)).slice(0, 1500).trim();
 	const reason = str(b.reason, 300).trim();
 	const tags = (Array.isArray(b.tags) ? b.tags : []).filter((t) => typeof t === "string").slice(0, 8).map((t) => t.slice(0, 40));
 	if (!title || !reason) return res.status(400).json({ error: "nothing_to_read" });

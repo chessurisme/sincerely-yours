@@ -36,7 +36,18 @@ Files: `models/same-day.js` (tested), `views/reader/same-day.js`, `controllers/r
 
 Files: `views/reader/feelings.js`, `controllers/reader/feelings-edit.js`
 
+## What a summary holds
+
+One short sentence that says the thing itself (never "This article…"), then, when there is more worth keeping, a small heading made for that card and its points: bullets, numbers or checkboxes. It is one string of light Markdown in the card's `summary`, so older one-paragraph summaries still show, and nothing else had to change to keep it. `api/summarize.js` asks the AI for the sentence and the points apart (`SUMMARY_RULES`) and `models/summary.js: buildSummary` puts them together, taking off an opening like "This article explains" the AI wrote anyway. It is drawn in a template with everything that loads taken out, since its words can come from a web page. What reads a summary as plain text (Same Space, feelings, Surprise Me, the MCP card) uses `summaryWords`, which leaves a one-line summary exactly as it was: a changed text would send every old card to be read again.
+
+- A box is ticked right in the summary. That marks it `summaryByHand`, so the AI can't take the ticks away unasked.
+- The round arrow beside Summary asks the AI for a new one (as Regenerate does: tags and feelings too). One the person wrote or ticked opens the Regenerate sheet first. Hidden on a card locked from the AI.
+
+Files: `models/summary.js` (tested, used by the server too), `views/reader/tags.js: fillSummary`, `controllers/reader/summary-edit.js`, `styles/reader/summary.css`
+
 ## Editing a card's summary
+
+The box to write in has Bullets, Numbered list and Checkboxes buttons, and Enter starts the next item (on an empty one it ends the list).
 
 Editing a card's summary (a link card's `article.summary`, or a note's own `summary`): the pencil beside Summary in Details writes over the AI's words; saved, `article.summaryByHand` keeps the AI from writing it again unasked (`services/fill-card.js`); cleared, the card goes back to the AI
 

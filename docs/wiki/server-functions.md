@@ -24,6 +24,8 @@ Vercel serverless function: POST /api/summarize
   For an article, a webpage or a recipe, also a "hook": one line under the
   title that says why it's worth opening. For a book, whether it is fiction
   (its "plot" is then the story; for non-fiction, the book's details).
+  The summary is one sentence, then a "### Heading" and a list when there are
+  details worth keeping, as light Markdown (src/models/summary.js).
   Answers { title, summary, plot, hook, fiction, tags, vibe, emotions, metadata, words, provider }.
 
   With `pieces` ([1, 3]: how many of the pictures sent belong to each of the

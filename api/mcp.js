@@ -1,6 +1,7 @@
 // Vercel serverless function: the MCP server, at /mcp, and the sign-in (OAuth 2.1)
 // agents use to reach it. Nothing is stored: ids, codes and tokens are sealed notes
 // to ourselves (api/_api-auth.js). Its addresses: docs/wiki/extensions-api.md.
+import { summaryWords } from "../src/models/summary.js";
 import { createHash } from "node:crypto";
 import { cachedImage, optimizedImage, MAX_IMAGE_SOURCE_BYTES } from "./_api-images.js";
 import { ALLOWED_ORIGIN } from "./_origin.js";
@@ -258,7 +259,7 @@ const OLD_TOOLS = [
 		run: async (mind, grant, a, origin) => {
 			// get_card's rules: a card the key can't read is not found; a trashed card still shows, marked.
 			const card = core.getCard(mind, cardId(mind, a.id), origin);
-			const summary = (card.summary || card.excerpt || "").replace(/\s+/g, " ").trim().slice(0, SHORT);
+			const summary = (summaryWords(card.summary) || card.excerpt || "").replace(/\s+/g, " ").trim().slice(0, SHORT);
 			const link = cardLink(origin, card.id);
 			const shown = (card.files || []).find((x) => x.kind === "image" && SHOW_IMAGE_TYPES.includes(x.type));
 			let picture = null;

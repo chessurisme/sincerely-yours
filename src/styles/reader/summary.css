@@ -1,0 +1,114 @@
+/* A card's summary: the sentence, its points, and the box to write over them. Loaded with the reader. */
+.reader__summary .reader__meta-label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.reader__summary-text {
+	margin: 0;
+	color: var(--ink);
+	font-size: var(--fs-callout);
+	line-height: 1.55;
+}
+/* Its points: a small gray heading, then a list with its marks in one column. */
+.reader__summary-text > :is(p, ul, ol) {
+	margin: 0;
+}
+.reader__summary-text > * + :is(p, ul, ol) {
+	margin-top: 6px;
+}
+.reader__summary-text > :is(h1, h2, h3, h4, h5, h6) {
+	margin: var(--sp-md) 0 0;
+	color: var(--gray);
+	font: 600 var(--fs-caption) / 1.4 var(--f-sans);
+}
+.reader__summary-text :is(ul, ol) {
+	padding-left: 24px;
+}
+.reader__summary-text li + li {
+	margin-top: 6px;
+}
+.reader__summary-text li::marker {
+	color: var(--gray);
+}
+.reader__summary-text li:has(> input) {
+	display: grid;
+	grid-template-columns: 24px minmax(0, 1fr);
+	margin-left: -24px;
+	list-style: none;
+}
+.reader__summary-text li > input {
+	width: 16px;
+	height: 16px;
+	margin: 3px 0 0;
+	accent-color: var(--ink);
+	cursor: pointer;
+}
+.reader__summary-text li:has(> input:checked) > .task-text {
+	opacity: 0.7;
+	text-decoration: line-through;
+}
+/* The pencil beside "Summary": the person can write over what the AI wrote. */
+.reader__summary-edit {
+	display: inline-grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--gray);
+	cursor: pointer;
+}
+.reader__meta-label > .reader__summary-edit:first-of-type {
+	margin-left: auto;
+}
+.reader__summary-lists {
+	display: flex;
+	gap: 4px;
+}
+/* Room for a thumb, without making the heading's row taller. */
+@media (pointer: coarse) {
+	.reader__summary-edit {
+		width: 40px;
+		height: 40px;
+	}
+	.reader__meta-label > .reader__summary-edit {
+		margin-block: -10px;
+	}
+}
+.reader__summary-edit:hover,
+.reader__summary-edit:focus-visible {
+	background: var(--fill, rgb(0 0 0 / 0.06));
+	color: var(--ink);
+}
+.reader__summary-form {
+	display: grid;
+	gap: var(--sp-sm);
+}
+.reader__summary-form[hidden] {
+	display: none;
+}
+.reader__summary-input {
+	field-sizing: content;
+	width: 100%;
+	min-height: 96px;
+	padding: 8px 10px;
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	background: var(--white);
+	color: var(--ink);
+	font: inherit;
+	font-size: var(--fs-callout);
+	line-height: 1.55;
+	resize: vertical;
+}
+.reader__summary-input:focus-visible {
+	outline: 2px solid var(--teal);
+	outline-offset: 1px;
+}
+.reader__summary-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--sp-sm);
+}
