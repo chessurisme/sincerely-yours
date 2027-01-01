@@ -77,7 +77,7 @@
 	margin: 0 0 var(--sp-xl);
 	max-width: 100%;
 	color: var(--black);
-	font: italic 900 clamp(30px, 7.2vw, 46px) / 1.1 var(--f-serif);
+	font: italic 700 clamp(30px, 7.2vw, 46px) / 1.1 var(--f-serif);
 	letter-spacing: -0.02em;
 	text-align: center;
 	text-wrap: balance;

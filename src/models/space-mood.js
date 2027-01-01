@@ -23,8 +23,8 @@ export function moodCues(words) {
 }
 
 export function sharedMood(a, b) {
-	const other = new Set(b || []);
-	return (a || []).filter(cue => other.has(cue));
+	// At most 20 cues each: looking along them is quicker than building a Set for every pair of cards.
+	return b ? (a || []).filter(cue => b.includes(cue)) : [];
 }
 
 /** Missing mood is unknown. Independent shared cues strengthen the match. */

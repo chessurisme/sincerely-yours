@@ -43,9 +43,9 @@
 	--r-pill: 50px;
 
 	/* type */
-	--f-serif: "Libre Baskerville", Baskerville, "Iowan Old Style", Georgia, serif;
+	--f-serif: "Domine", "Iowan Old Style", Georgia, serif; /* titles: 400 to 700, no italic */
 	--f-sans: "Work Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-	--f-book: "Libre Baskerville", Baskerville, "Iowan Old Style", Georgia, serif; /* fetched articles */
+	--f-book: "Noto Serif", "Iowan Old Style", Georgia, serif; /* long reads: articles, transcripts, lyrics */
 	--f-num: "Roboto Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace; /* numbers in smart tables */
 	--f-mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace; /* text files in the file viewer */
 	--text-scale: 1; /* Display > Text Size: 1 (default, smallest) / 1.2 / 1.3 / 1.4 / 1.5 */

@@ -232,11 +232,14 @@
 	height: calc(var(--card-w, 320px) * 0.62);
 	padding: 14px 16px;
 	overflow: hidden;
-	font: 400 9.5px / 1.5 var(--f-serif);
+	font: 400 9.5px / 1.5 var(--f-book);
 	color: var(--ink);
 	background: var(--white);
 	-webkit-mask: linear-gradient(to bottom, #000 72%, transparent);
 	mask: linear-gradient(to bottom, #000 72%, transparent);
+}
+.card__body .text-page :is(h1, h2, h3, h4, h5, h6, blockquote) {
+	font-family: inherit;
 }
 .card__body .text-page :is(p, ul, ol, blockquote) {
 	margin: 0 0 6px;
@@ -244,6 +247,7 @@
 .card__body .text-page :is(h1, h2, h3, h4, h5, h6) {
 	margin: 0 0 4px;
 	font-size: 12px;
+	font-weight: 700;
 }
 .card__body .text-page em {
 	font-style: italic;

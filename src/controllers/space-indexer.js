@@ -4,11 +4,12 @@
 import { noted, report } from "../models/problems.js";
 import { SPACE_BATCH, SPACE_SAVE_WAIT_MS, SPACE_VERSION } from "../config/constants.js";
 import { db } from "../models/db.js";
-import { linkedNote, linkTargets, shortId } from "../models/note-links.js";
+import { linkTargets, shortId } from "../models/note-links.js";
 import { cachedIds, clearCache, flushCache, loadCache, markStale, removeFromCache, rowFor } from "../models/space-cache.js";
-import { cardMoodCues, dayNumber, isPictureCard } from "../models/space.js";
+import { isPictureCard } from "../models/space.js";
 import { state } from "../models/state.js";
 import { feelingsVersion } from "../models/feelings.js";
+import { factsFor } from "../services/space/facts.js";
 import * as space from "../services/space/index.js";
 import { syncSpace } from "../services/space/sync.js";
 import { breather } from "../utils/breathe.js";
@@ -52,30 +53,6 @@ function needsPlacing(n, id) {
 	const p = placed.get(id);
 	const i = inputOf(n);
 	return !p || p.h !== i.h || p.ph !== i.ph || p.v !== SPACE_VERSION || (space.models.picture && !p.lk);
-}
-
-let factsKnown = { notes: null, indexes: null, feelings: -1, facts: [] };
-
-/** What the math worker needs to know about each card besides its numbers. Asked for after every batch, so it is only worked out again when something changed. */
-function factsFor() {
-	const known = factsKnown;
-	if (known.notes === state.notes && known.indexes === state.indexes && known.feelings === feelingsVersion()) return known.facts;
-	factsKnown = { notes: state.notes, indexes: state.indexes, feelings: feelingsVersion(), facts: workOutFacts() };
-	return factsKnown.facts;
-}
-
-function workOutFacts() {
-	const listsOf = new Map();
-	for (const x of state.indexes) for (const e of x.entries) if (e.kind === "note") (listsOf.get(e.id) || listsOf.set(e.id, []).get(e.id)).push(x.id);
-	return state.notes.map((n) => {
-		const id = shortId(n);
-		const links = [];
-		for (const t of linkTargets(n)) {
-			const to = linkedNote(t);
-			if (to) links.push(shortId(to));
-		}
-		return { id, tags: n.tags || [], boxes: listsOf.get(n.id) || [], links, day: dayNumber(n), isPicture: isPictureCard(n), mood: cardMoodCues(n) };
-	});
 }
 
 // One look at a time: it gives the page turns, so another could start halfway through it.
@@ -149,7 +126,7 @@ async function look() {
 	queue = state.notes.filter((n) => needsPlacing(n, shortId(n)));
 	progress = { placed: state.notes.length - queue.length, total: state.notes.length };
 	tellProgress();
-	await space.sendFacts(facts).catch(noted("The facts about your cards did not reach Same Space", { part: "Same Space" }));
+	await space.sendFacts().catch(noted("The facts about your cards did not reach Same Space", { part: "Same Space" }));
 	pump();
 }
 
@@ -199,7 +176,7 @@ async function step() {
 			queue = queue.filter((n) => !batch.includes(n));
 			await space.refreshLists(
 				rows.map((r) => r.id),
-				{ offers: true, facts: factsFor() },
+				{ offers: true },
 			);
 			progress = { placed: state.notes.length - queue.length, total: state.notes.length };
 			tellProgress();
@@ -234,13 +211,12 @@ export async function placeNow(note) {
 	while (busy) await new Promise((r) => setTimeout(r, 100));
 	busy = true;
 	try {
-		await space.sendFacts(factsFor());
 		if (needsPlacing(note, id)) {
 			const [r] = await space.placeCards([note]);
 			placed.set(r.id, { h: r.h, ph: r.ph, v: r.v, lk: r.lk });
 			queue = queue.filter((n) => n.id !== note.id);
 		}
-		await space.refreshLists([id], { offers: true, facts: factsFor() });
+		await space.refreshLists([id], { offers: true });
 		return !!rowFor(id);
 	} catch (e) {
 		report("A card could not be placed in Same Space", e, { level: "warn", part: "Same Space" });

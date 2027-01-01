@@ -350,7 +350,7 @@
 	border-radius: 50%;
 	background: var(--orange);
 	color: var(--cream);
-	font: italic 900 17px / 1 var(--f-serif);
+	font: italic 700 17px / 1 var(--f-serif);
 }
 .card__body .kind-contact__name {
 	margin: 0;

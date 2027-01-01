@@ -37,8 +37,19 @@ export function daySection(key, continued = false) {
 	return day;
 }
 
+/** Same Space: why this card is near the one it started from, under it (views/thread/space.js). Taken off again in any other search. */
+function sayWhy(tile, why) {
+	tile.querySelector(":scope > .tile__why")?.remove();
+	if (!why) return;
+	const p = document.createElement("p");
+	p.className = "tile__why";
+	if (why.surprise) p.dataset.surprise = "";
+	p.textContent = why.words;
+	tile.append(p);
+}
+
 // Newest first; layoutDay() places them round the columns.
-export function addTiles(cards, group, onTile, { keep, reuse }) {
+export function addTiles(cards, group, onTile, { keep, reuse, why }) {
 	group.forEach((n) => {
 		const kept = reuse && tiles.get(n);
 		const tile = kept || tileEl(n);
@@ -48,6 +59,7 @@ export function addTiles(cards, group, onTile, { keep, reuse }) {
 		// Same Space's "Started here" ring belongs to one drawing; the thread
 		// adds it again below when it should still be there.
 		if (kept) tile.classList.remove("tile--space-start");
+		sayWhy(tile, why?.get(n));
 		if (keep) {
  tiles.set(n, tile); cacheOrder.delete(n); cacheOrder.add(n);
  if (cacheOrder.size > 160) { const oldest = cacheOrder.values().next().value; tiles.delete(oldest); cacheOrder.delete(oldest); }

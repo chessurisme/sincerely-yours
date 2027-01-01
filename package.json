@@ -25,7 +25,8 @@
     "test:browser-performance": "npm run build && node scripts/benchmark-browser.js"
   },
   "dependencies": {
-    "@fontsource-variable/libre-baskerville": "^5.3.0",
+    "@fontsource-variable/domine": "^6.0.2",
+    "@fontsource-variable/noto-serif": "^6.0.2",
     "@fontsource-variable/work-sans": "^5.3.0",
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@fontsource/roboto-mono": "^5.3.0",

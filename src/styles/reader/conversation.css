@@ -210,7 +210,7 @@
 	background: none;
 }
 .convo--ai .convo__row--theirs .convo__text {
-	font: 400 var(--fs-body) / 1.7 var(--f-serif);
+	font: 400 var(--fs-body) / 1.7 var(--f-book);
 	color: var(--ink);
 }
 .convo--ai .convo__row--mine .convo__bubble {

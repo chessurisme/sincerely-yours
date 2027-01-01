@@ -7,7 +7,7 @@
 // Messages in: { id, op, ... }. Out: { id, ok, result } or { id, ok: false, error }.
 import { SPACE_KEPT, SPACE_MATCH_MIN, SPACE_WEIGHTS } from "../../config/constants.js";
 import { db } from "../../models/db.js";
-import { cosine, entry, lookScore, meaningScore, neighborsOf, NONE, relationshipScore, tagWeights, threadParts, topEntries } from "../../models/space-score.js";
+import { cosine, entry, lookScore, meaningScore, neighborsOf, NONE, relationshipScore, surprisesOf, tagWeights, threadParts, topEntries } from "../../models/space-score.js";
 
 // short ID -> { id, t, l, pic, c } (numbers) merged with { tags, boxes, links, day, isPicture } (facts)
 const cards = new Map();
@@ -22,8 +22,11 @@ function load() {
 	return loaded;
 }
 
-/** The card's lists, and the entries it earns on others' lists (`thresholds`: their weakest). */
-function refreshOne(a, thresholds, withOffers) {
+/**
+ * The card's lists, and the entries it earns on others' lists (`thresholds`: their
+ * weakest). A list it is on already (`holders`) gets its score whatever it is now.
+ */
+function refreshOne(a, thresholds, holders, withOffers) {
 	const all = [];
 	const pictures = [];
 	const offers = [];
@@ -31,15 +34,17 @@ function refreshOne(a, thresholds, withOffers) {
 		if (b === a || !b.t || b.gone) continue;
 		const parts = threadParts(a, b, weights);
 		const e = entry(b.id, parts, SPACE_WEIGHTS);
-		if (e.s < SPACE_MATCH_MIN) continue;
-		all.push(e);
-		if (a.isPicture && b.isPicture) pictures.push(e);
+		const close = e.s >= SPACE_MATCH_MIN;
+		const holds = withOffers && holders.has(b.id);
+		if (!close && !holds) continue;
+		if (close) all.push(e);
+		if (close && a.isPicture && b.isPicture) pictures.push(e);
 		if (!withOffers) continue;
 		const back = entry(a.id, parts, SPACE_WEIGHTS);
 		const th = thresholds[b.id];
 		if (!th) continue;
-		if (back.s > th[0]) offers.push({ id: b.id, e: back, images: false });
-		if (a.isPicture && b.isPicture && back.s > th[1]) offers.push({ id: b.id, e: back, images: true });
+		if (holds || back.s > th[0]) offers.push({ id: b.id, e: back, images: false });
+		if (a.isPicture && b.isPicture && (holds || back.s > th[1])) offers.push({ id: b.id, e: back, images: true });
 	}
 	return { lists: { id: a.id, all: topEntries(all, SPACE_KEPT), images: a.isPicture ? topEntries(pictures, SPACE_KEPT) : undefined }, offers };
 }
@@ -49,7 +54,7 @@ const OPS = {
 		await load();
 		return cards.size;
 	},
-	/** The facts about every card: [{ id, tags, boxes, links, day, isPicture }]. */
+	/** The facts about every card: [{ id, kind, tags, boxes, links, day, isPicture, mood }]. */
 	async facts({ list }) {
 		await load();
 		const here = new Set();
@@ -72,14 +77,14 @@ const OPS = {
 		return true;
 	},
 	/** Lists for `ids`, and (with `offers`) the entries they earn on other cards' lists. */
-	async refresh({ ids, thresholds = {}, offers = true }) {
+	async refresh({ ids, thresholds = {}, holders = {}, offers = true }) {
 		await load();
 		const lists = [];
 		const out = [];
 		for (const id of ids) {
 			const a = cards.get(id);
 			if (!a || !a.t || a.gone) continue;
-			const r = refreshOne(a, thresholds, offers);
+			const r = refreshOne(a, thresholds, new Set(holders[id]), offers);
 			lists.push(r.lists);
 			out.push(...r.offers);
 		}
@@ -93,14 +98,16 @@ const OPS = {
 		return { ids: list.map((c) => c.id), scores };
 	},
 	/** A different lens searches every placed card, beyond the saved mixed shortlist. */
-	async neighbors({ from, mix = SPACE_WEIGHTS, picturesOnly = false, types = null, descriptors }) {
+	async neighbors({ from, mix = SPACE_WEIGHTS, picturesOnly = false, types = null }) {
 		await load();
-		if (descriptors) {
-			const here = new Set();
-			for (const d of descriptors) { here.add(d.id); const c = cards.get(d.id); if (c) Object.assign(c, d, { gone: false }); }
-			for (const c of cards.values()) if (!here.has(c.id)) c.gone = true;
-		}
 		return neighborsOf(cards.get(from), cards.values(), weights, { mix, picturesOnly, types });
+	},
+	/** The same, and a few surprises from the cards it leaves out. */
+	async around({ from, mix = SPACE_WEIGHTS, picturesOnly = false, types = null }) {
+		await load();
+		const a = cards.get(from);
+		const near = neighborsOf(a, cards.values(), weights, { mix, picturesOnly, types });
+		return near && { near, surprises: picturesOnly || types ? [] : surprisesOf(a, cards.values(), weights, { skip: near.map((e) => e.to) }) };
 	},
 	/**
 	 * Cards that fit some words ("rainy window, warm light"): pictures by how

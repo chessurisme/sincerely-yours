@@ -14,6 +14,7 @@ const LINES = [
 	["Leave a word out", [{ label: "-red", text: "-red", from: 1 }]],
 	["Find words side by side", [{ label: "“red shoes”", text: '"red shoes"', from: 1, to: 10 }]],
 	["Leave out nested cards", [{ label: "No nested cards", icon: '<svg class="icon icon--16 suggest-chip__icon" aria-hidden="true"><use href="#i-eye-off"/></svg>', text: "is:main", whole: true }]],
+	["Find cards that nothing leads to", [{ label: "Lost cards", icon: '<svg class="icon icon--16 suggest-chip__icon" aria-hidden="true"><use href="#i-orbit"/></svg>', text: "is:lost", whole: true }]],
 	["Pick a kind of card", ["article", "note", "image"].map(kind)],
 	["Pick a tag", [{ label: "tag:travel", text: "tag:travel", from: 4 }]],
 	["Pick a date", [when("yesterday"), when("last week"), { label: "May 19th", text: "May 19th", from: 0 }]],

@@ -201,20 +201,15 @@ a.reader__video-play {
 .reader__body p {
 	text-wrap: pretty;
 }
-/* Fetched articles are long reads: set like a book, in Libre Baskerville.
+/* Fetched articles are long reads: set like a book, in Noto Serif
+   (the title keeps the app's own serif).
    Its tall x-height reads large, so the size stays modest and the leading open. */
-.reader--article .reader__title,
 .reader--article .reader__body,
-.reader--article .reader__body h2,
-.reader--article .reader__body h3,
-.reader--article .reader__body h4 {
+.reader--article .reader__body :is(h1, h2, h3, h4, h5, h6, blockquote) {
 	font-family: var(--f-book);
 	letter-spacing: 0;
 }
-.reader--article .reader__title,
-.reader--article .reader__body h2,
-.reader--article .reader__body h3,
-.reader--article .reader__body h4 {
+.reader--article .reader__body :is(h1, h2, h3, h4, h5, h6) {
 	font-weight: 700;
 }
 .reader--article .reader__body {

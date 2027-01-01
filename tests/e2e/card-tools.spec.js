@@ -111,7 +111,7 @@ test("private cards hide until the search asks for them", async ({ page }) => {
 	await page.evaluate(() => { location.hash = "#/cards"; });
 	await expect(page.locator("#app")).toHaveClass(/app--cards/);
 	const thread = page.locator("#thread");
-	// By its tile: on January 1 these cards are also named under "A year ago".
+	// The card itself: on January 1 its name is also under On this day.
 	await expect(thread.getByTitle("Grocery list")).toBeVisible();
 	await expect(thread.getByText("Passwords")).toHaveCount(0);
 	await shot(page, "private-hidden");

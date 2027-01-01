@@ -2,7 +2,7 @@
 // memory once read. Opening Same Space is a lookup here, never a search. A row's
 // fields: docs/wiki/data-formats.md.
 import { report } from "./problems.js";
-import { SPACE_KEPT, SPACE_SHOWN } from "../config/constants.js";
+import { SPACE_KEPT, SPACE_MATCH_MIN, SPACE_SHOWN } from "../config/constants.js";
 import { db } from "./db.js";
 import { shortId } from "./note-links.js";
 import { insertEntry, removeEntry } from "./space-score.js";
@@ -16,6 +16,7 @@ const toWrite = new Set();
 const toDelete = new Set();
 let writeTimer = 0;
 const listeners = new Set();
+let version = 0; // moves on whenever any list changes
 
 const WRITE_EVERY_MS = 2000;
 
@@ -30,6 +31,7 @@ export function loadCache() {
 				for (const r of all) if (!rows.has(r.id)) rows.set(r.id, r);
 				loaded = true;
 				back = null;
+				version++;
 			})
 			.catch((e) => {
 				report("The saved connections could not be read", e, { level: "warn", part: "Same Space" });
@@ -39,6 +41,7 @@ export function loadCache() {
 }
 
 export const cacheLoaded = () => loaded;
+export const cacheVersion = () => version;
 
 /** A card's row: from memory, or (before the cache is read) from IndexedDB. */
 export async function listsFor(id) {
@@ -59,6 +62,7 @@ export function onCacheChange(fn) {
 }
 
 function changed(ids) {
+	version++;
 	for (const id of ids) {
 		toWrite.add(id);
 		toDelete.delete(id);
@@ -106,6 +110,9 @@ function addBack(to, from) {
 	back.get(to).add(from);
 }
 
+/** The cards whose lists hold (or held) card `id`. */
+export const holdersOf = (id) => [...(backIndex().get(id) || [])];
+
 /** Sets a card's lists, as just worked out. */
 export function setLists(id, { all, images }, { v, at = new Date().toISOString() } = {}) {
 	const old = rows.get(id);
@@ -119,12 +126,12 @@ export function setLists(id, { all, images }, { v, at = new Date().toISOString()
 	changed([id]);
 }
 
-/** Puts `e` on card `id`'s list (`images` for its pictures list) when it's close enough. */
+/** Puts `e` on card `id`'s list (`images` for its pictures list) when it's close enough; takes it off when it no longer is. */
 export function offerEntry(id, e, { images = false } = {}) {
 	const row = rows.get(id);
 	if (!row) return false;
 	const key = images ? "images" : "all";
-	const next = insertEntry(row[key] || [], e, SPACE_KEPT);
+	const next = e.s < SPACE_MATCH_MIN ? removeEntry(row[key] || [], e.to) : insertEntry(row[key] || [], e, SPACE_KEPT);
 	if (!next) return false;
 	rows.set(id, { ...row, [key]: next });
 	addBack(e.to, id);
@@ -183,6 +190,7 @@ export const staleIds = () => [...rows.values()].filter((r) => r.stale).map((r) 
 /** Throws away every list (Rebuild, Delete the model, a wiped device). */
 export async function clearCache() {
 	rows.clear();
+	version++;
 	back = null;
 	toWrite.clear();
 	toDelete.clear();
