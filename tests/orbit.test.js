@@ -131,3 +131,62 @@ test("a name is one short line", () => {
 	assert.equal(cleanName("x".repeat(50)).length, 20);
 	assert.equal(cleanName("   "), "Orbit");
 });
+
+// ── Homes for lost cards, and answers kept ────
+import { homesFor, looseCards } from "../src/models/orbit-homes.js";
+import { answerNote, markKept } from "../src/models/orbit-chats.js";
+
+const list = (id, cards, more) => ({ id, name: id, entries: cards.map((c) => ({ kind: "note", id: c })), ...more });
+
+test("a lost card's home comes from its tags or its closest cards, never from a hidden one", () => {
+	const notes = [note("a", { tags: ["tea"] }), note("b", { tags: ["Tea"] }), note("c", { tags: ["trip"] }), note("d", { tags: ["trip", "private"] }), note("e", { tags: ["trip", "private"] }), note("x", { tags: ["tea"] }), note("y"), note("z", { tags: ["trip"] })];
+	const indexes = [list("Tea", ["a", "b"]), list("Trips", ["c", "d", "e"])];
+	const at = (id) => notes.find((n) => n.id === id);
+	const near = (n) => (n.id === "y" ? [{ note: at("a"), s: 60 }, { note: at("b"), s: 50 }] : []);
+	assert.deepEqual(homesFor([at("x"), at("y"), at("z")], { notes, indexes, near }), { x: "Tea", y: "Tea" });
+	assert.deepEqual(homesFor([at("z")], { notes, indexes: [list("Trips", [], { about: { tag: "trip" } })], near }), { z: "Trips" });
+});
+
+test("lost cards are the ones in no Index that Orbit may see", () => {
+	state.notes = [note("a"), note("b"), note("c", { tags: ["private"] }), note("d", { aiLocked: true }), note("e", { parentId: "b" })];
+	state.indexes = [list("Tea", ["a"])];
+	assert.deepEqual(looseCards().map((n) => n.id), ["b"]);
+	state.notes = [];
+	state.indexes = [];
+});
+
+test("an answer kept as a note is named by its question and links its cards", () => {
+	const turns = pair(1, 0, ["n1"]);
+	turns[0].text = "What is left for the trip?";
+	let all = addTurns(cleanChats(null), "c1", turns);
+	assert.deepEqual(answerNote(all.chats[0], "a1", ["aaaa1111"]), { title: "What is left for the trip?", body: "Answer 1\n\nCards used: [[aaaa1111]]" });
+	const yes = pair(2, 5);
+	yes[0].text = "Yes";
+	all = addTurns(all, "c1", yes);
+	assert.deepEqual(answerNote(all.chats[0], "a2", []), { title: "What is left for the trip?", body: "Answer 2" });
+	all = markKept(all, "c1", "a2", "note-9", at(20));
+	assert.equal(cleanChats(all).chats[0].turns[3].kept, "note-9");
+});
+
+import { weekDue, weekOf, weekStarts } from "../src/models/orbit-week.js";
+
+test("the weekly look back counts seven days, and pairs a new card with the closest older one", () => {
+	const now = new Date(2027, 0, 20, 12);
+	const ago = (id, days, more) => note(id, { createdAt: new Date(2027, 0, 20 - days, 9).toISOString(), ...more });
+	const [a, b, edge, out, old, older, secret] = [ago("a", 0, { tags: ["tea"] }), ago("b", 2, { tags: ["Tea", "private"] }), ago("edge", 7, { tags: ["tea"] }), ago("out", 8), ago("old", 40), ago("older", 400), ago("secret", 90, { tags: ["private"] })];
+	const near = (n) => (n === a ? [{ note: secret, e: { s: 90 } }, { note: edge, e: { s: 80 } }, { note: old, e: { s: 40 } }, { note: older, e: { s: 60 } }] : []);
+	const week = weekOf([old, edge, a, b, out, older, secret], near, now);
+	assert.deepEqual(week.cards.map((n) => n.id), ["a", "edge"]);
+	assert.deepEqual(week.tag, { name: "tea", count: 2 });
+	assert.deepEqual([week.pair.card.id, week.pair.older.id], ["a", "older"]);
+	assert.equal(weekOf([old], near, now), null);
+});
+
+test("the look back stays a day, or until it is skipped, then waits for a week", () => {
+	const t = Date.parse(at(0)), hour = 36e5, kept = { at: at(0) };
+	assert.deepEqual([null, kept].map((k) => weekDue(k, t + hour)), [true, true]);
+	assert.equal(weekDue({ ...kept, skipped: true }, t + hour), false);
+	assert.equal(weekDue(kept, t + 25 * hour), false);
+	assert.equal(weekDue({ ...kept, skipped: true }, t + 7 * 24 * hour), true);
+	assert.deepEqual([weekStarts(null, t), weekStarts(kept, t + hour), weekStarts(kept, t + 7 * 24 * hour)], [true, false, true]);
+});

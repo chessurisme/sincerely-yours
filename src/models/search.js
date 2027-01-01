@@ -128,7 +128,7 @@ function indexReach() {
 	reached = { indexes: state.indexes, list, all: new Set(list.flatMap((x) => [...x.cards])) };
 	return reached;
 }
-const inAnyIndex = (n) => indexReach().all.has(n.id);
+export const inAnyIndex = (n) => indexReach().all.has(n.id);
 
 const IS = {
 	done: (n) => !!n.doneAt,

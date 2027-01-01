@@ -42,7 +42,7 @@
 	}
 }
 
-/* Words come in one after another (pieces.js: fadeWords). */
+/* A new answer comes in: words one after another, skeletons where a piece is being made (views/orbit/arrive.js). */
 .orbit-fade {
 	animation: orbit-word 0.45s var(--ease-soft) both;
 }
@@ -52,9 +52,67 @@
 		filter: blur(3px);
 	}
 }
-@media (prefers-reduced-motion: reduce) {
-	.orbit-fade {
-		animation: none;
+/* Hidden for real until its time, so neither Tab nor a tap finds it. */
+.orbit-after,
+.orbit-coming > :first-child {
+	animation: orbit-made 0.4s var(--ease-soft) both;
+}
+.orbit-coming {
+	position: relative;
+}
+.orbit-coming > :first-child {
+	margin-top: 0;
+	animation-delay: var(--end);
+}
+.orbit-chat__turn > .orbit-coming {
+	margin-top: var(--sp-sm);
+}
+@keyframes orbit-made {
+	from {
+		visibility: hidden;
+		opacity: 0;
+	}
+}
+.orbit-skeleton {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	overflow: hidden;
+	padding: 14px;
+	border-radius: 16px;
+	box-shadow: inset 0 0 0 1px var(--line);
+	pointer-events: none;
+	animation:
+		orbit-made 0.3s var(--ease-soft) var(--start) backwards,
+		orbit-gone 0.3s var(--ease-soft) var(--end) forwards;
+}
+@keyframes orbit-gone {
+	to {
+		visibility: hidden;
+		opacity: 0;
+	}
+}
+.orbit-skeleton i {
+	flex: none;
+	width: 88%;
+	height: 12px;
+	border-radius: var(--r-pill);
+	background: var(--ink);
+	opacity: 0.12;
+	/* Only while it is seen: five seconds at most. */
+	animation: orbit-pulse 1s ease-in-out var(--start) 5 alternate;
+}
+.orbit-skeleton i:first-child {
+	width: 42%;
+}
+.orbit-skeleton i:nth-child(3n) {
+	width: 64%;
+}
+@keyframes orbit-pulse {
+	to {
+		opacity: 0.05;
 	}
 }
 
@@ -245,4 +303,50 @@
 	font-size: var(--fs-label);
 	line-height: var(--lh-ui);
 	color: var(--gray);
+}
+/* The weekly look back, over a new chat. */
+.orbit-box__line {
+	margin-top: 6px;
+}
+.orbit-week .orbit-found__row {
+	border-bottom: 0;
+}
+/* A lost card: its name, and under it the Index to put it in. */
+.orbit-found__row--home {
+	flex-wrap: wrap;
+	gap: 0 10px;
+	padding-bottom: 8px;
+}
+.orbit-found__row--home .orbit-found__card {
+	flex-basis: 100%;
+}
+.orbit-found__acts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	min-width: 0;
+	padding-left: 26px;
+}
+.orbit-found__acts .orbit-btn {
+	min-width: 0;
+	max-width: 100%;
+}
+.orbit-found__acts .orbit-btn span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.orbit-found__ok {
+	flex: none;
+	color: var(--teal);
+}
+.orbit-chat__keep {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	margin: 4px 0 0 -8px;
+	white-space: normal;
+}
+.orbit-chat__keep .orbit-box__done {
+	padding-left: 8px;
 }

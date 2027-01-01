@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { answerBlocks, spans } from "../src/models/orbit-answer.js";
+import { arriveTimes } from "../src/models/orbit-pace.js";
 import { cleanOffers, findCards, offersFrom } from "../src/models/orbit-offers.js";
 
 test("an answer becomes paragraphs, lists, code, callouts and quotes", () => {
@@ -41,7 +42,8 @@ test("offers keep only what they need, name cards that were sent, and never a pr
 		uid,
 	);
 	assert.deepEqual(got, [{ id: "o1", do: "tag", cards: ["a", "b"], tags: ["tea", "kitchen"] }]);
-	assert.deepEqual(offersFrom([{ do: "back", cards: [2, 1], words: "2027-02-03" }], ["a", "b"], () => "x"), [{ id: "x", do: "back", cards: ["b"], day: "2027-02-03" }]);
+	assert.deepEqual(offersFrom([{ do: "back", cards: [2, 1], words: "2027-02-03" }], ["a", "b"], () => "x"), [{ id: "x", do: "back", cards: ["b", "a"], day: "2027-02-03" }]);
+	assert.deepEqual(offersFrom([{ do: "pin", cards: [2, 1] }], ["a", "b"], () => "x"), [{ id: "x", do: "pin", cards: ["b"] }]);
 	// Kept and read again, they are the same.
 	assert.deepEqual(cleanOffers(got), got);
 	assert.deepEqual(cleanOffers([{ id: "f", do: "find", words: "tea", found: ["a", 4] }]), [{ id: "f", do: "find", words: "tea", found: ["a"] }]);
@@ -53,4 +55,23 @@ test("a search for several words falls back to the cards with most of them", () 
 	assert.deepEqual(findCards("garlic rice dinner", search).map((c) => c.id), [0]);
 	assert.deepEqual(findCards("garlic", search).map((c) => c.id), [0, 1]);
 	assert.deepEqual(findCards("nothing here", search), []);
+});
+
+test("an Index from a search needs a name and words, and keeps up to a hundred cards; a lost card's home stays with it", () => {
+	const [g, l, bad] = [{ id: "1", do: "gather", title: "Tea", words: "tea", found: Array.from({ length: 120 }, (_, i) => `n${i}`) }, { id: "2", do: "lost", found: ["a", "b"], homes: { a: "i1", z: "i2", b: 4 } }, { id: "3", do: "gather", title: "Tea" }];
+	const kept = cleanOffers([g, l, bad]);
+	assert.equal(kept.length, 2);
+	assert.equal(kept[0].found.length, 100);
+	assert.deepEqual(kept[1], { id: "2", do: "lost", found: ["a", "b"], homes: { a: "i1" } });
+});
+
+test("an answer starts at ten words a second and gets faster; a skeleton shows for 3 to 5 seconds", () => {
+	const { parts: [words, code, more], boxes, end } = arriveTimes([10, "piece", 300], [0, 2, 30]);
+	assert.deepEqual(words.slice(0, 2), [0, 100]);
+	const gaps = more.slice(1).map((t, i) => t - more[i]);
+	assert.ok(gaps[0] < 100 && gaps.at(-1) === 25);
+	assert.equal(code.end - code.start, 3000);
+	assert.ok(code.start >= words.at(-1) && more[0] === code.end && end > more.at(-1));
+	assert.deepEqual(boxes.map((b) => b.end - b.start), [3000, 4000, 5000]);
+	assert.ok(boxes.every((b) => b.start === end));
 });

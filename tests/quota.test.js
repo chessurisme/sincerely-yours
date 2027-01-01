@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allowCall, checkQuota, poolLimit, POOL_SHARE } from "../api/_per-caller.js";
+import { allowCall, checkQuota, poolLimit, poolSlot, POOL_SHARE, slotOf } from "../api/_per-caller.js";
 
 test("development quota is enforced", async () => {
 	const req = { headers: { "x-forwarded-for": "192.0.2.15" } };
@@ -76,6 +76,35 @@ test("the shared daily ceiling is the total, split between the features", () => 
 	assert.equal(poolLimit("summarize", total), 350);
 	assert.equal(poolLimit("marker", total), 50);
 	assert.equal(poolLimit("something-new", total), 50, "a feature not listed gets a small share");
+	assert.equal(poolLimit("chat", total), 350, "Orbit's, apart from the rest");
 	assert.equal(poolLimit("marker", 3), 1, "never none at all");
-	for (const name of ["chat", "feelings", "firecrawl", "marker", "share", "summarize", "surprise", "transcript"]) assert.ok(name in POOL_SHARE, name);
+	for (const name of ["feelings", "firecrawl", "marker", "share", "summarize", "surprise", "transcript"]) assert.ok(name in POOL_SHARE, name);
+});
+
+test("Orbit's count starts again on every even hour, the others' at midnight UTC", () => {
+	const at = Date.UTC(2027, 0, 1, 7, 50);
+	assert.deepEqual(slotOf("chat", at), { id: "2027-01-01T06", end: Date.UTC(2027, 0, 1, 8) });
+	assert.equal(slotOf("chat", Date.UTC(2027, 0, 1, 8)).id, "2027-01-01T08");
+	assert.deepEqual(slotOf("summarize", at), { id: "2027-01-01", end: Date.UTC(2027, 0, 2) });
+});
+
+test("everyone's Orbit messages count in Google's day, from midnight Pacific time", () => {
+	// 4 PM in the Philippines in winter, 3 PM in summer time.
+	assert.deepEqual(poolSlot("chat", Date.UTC(2027, 0, 1, 7, 50)), { id: "2026-12-31", end: Date.UTC(2027, 0, 1, 8) });
+	assert.deepEqual(poolSlot("chat", Date.UTC(2027, 6, 1, 7)), { id: "2027-07-01", end: Date.UTC(2027, 6, 2, 7) });
+	assert.deepEqual(poolSlot("summarize", Date.UTC(2027, 0, 1, 7, 50)), slotOf("summarize", Date.UTC(2027, 0, 1, 7, 50)));
+});
+
+test("Orbit says when to come back: the next two hours for one person, Google's next day for everyone", async (t) => {
+	const real = globalThis.fetch;
+	process.env.UPSTASH_REDIS_REST_URL = "https://quota.example.test"; process.env.UPSTASH_REDIS_REST_TOKEN = "synthetic";
+	t.mock.method(Date, "now", () => Date.UTC(2027, 0, 1, 9));
+	let result = 0;
+	globalThis.fetch = async () => new Response(JSON.stringify({ result }));
+	const ask = async () => { const r = { setHeader() {}, status() { return this; }, json(b) { this.body = b; } }; assert.equal(await checkQuota("chat", { headers: {} }, r, 100, "me"), false); return r.body; };
+	try {
+		assert.deepEqual(await ask(), { error: "used_up", retryAfter: 3600 });
+		result = -1;
+		assert.deepEqual(await ask(), { error: "used_up", retryAfter: 23 * 3600 });
+	} finally { globalThis.fetch = real; delete process.env.UPSTASH_REDIS_REST_URL; delete process.env.UPSTASH_REDIS_REST_TOKEN; }
 });

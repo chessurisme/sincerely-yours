@@ -1,5 +1,5 @@
 // How Orbit feels and looks right now, for the floating face and the chat alike:
-// wait, think, answer (happy, for a moment) or rest (the day's messages are used up).
+// wait, think, answer (happy, for a moment) or rest (its messages are used up).
 // Also the answer not seen yet: the red dot on its face, its tab and its chat.
 import { db } from "../../models/db.js";
 import { cleanOrbit, orbitFace } from "../../models/orbit.js";
@@ -25,7 +25,7 @@ export function setMood(mood, until = 0) {
 	clearTimeout(timer);
 	orbit.mood = mood;
 	orbit.until = until;
-	// Happy for a moment; asleep until the new day (a timer can't wait longer than 24 days, and never has to).
+	// Happy for a moment; asleep until they start again (a timer can't wait longer than 24 days, and never has to).
 	if (mood === "answer") timer = setTimeout(() => setMood("wait"), HAPPY_MS);
 	if (mood === "rest") timer = setTimeout(() => setMood("wait"), Math.max(1000, until - Date.now()));
 	for (const fn of heard) fn();
