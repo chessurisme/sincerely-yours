@@ -53,12 +53,19 @@ export async function fetchWeb({ url }, opts = {}) {
 	if (short) return shortShopLink(url, short, opts);
 	const medium = mediumStory(url);
 	if (!medium) return pageCard(url, opts);
+	let story;
 	try {
-		return await mediumCard(medium);
+		story = await mediumCard(medium);
 	} catch (e) {
 		if (!e.permanent) throw e;
 		return articleFromPage(await fetchArchived(medium.url));
 	}
+	if (!story.partial) return story;
+	// A feed with only the story's start is the last thing to settle for.
+	return fetchArchived(medium.url)
+		.then(articleFromPage)
+		.then((kept) => (kept.body && kept.body.length > story.body.length ? kept : story))
+		.catch(() => story);
 }
 
 /** A Medium story: Freedium first; if it's down, Medium's own feed (its latest stories). */
@@ -131,8 +138,7 @@ async function pageCard(url, opts) {
 	const elsewhere = failed && failed.blocked && mediumElsewhere(url);
 	if (elsewhere) {
 		const story = await mediumCard(elsewhere).catch(() => null);
-		// A feed with only the story's start is the last thing to settle for.
-		if (story && story.body.length > 1000) return story;
+		if (story && !story.partial) return story;
 		if (story) return pageCardPast(url, data, failed, opts).catch(() => story);
 	}
 	return pageCardPast(url, data, failed, opts);

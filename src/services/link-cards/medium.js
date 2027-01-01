@@ -1,7 +1,7 @@
 // Medium stories, read from Medium's RSS feeds or a mirror.
 import { trimLeftovers } from "../../utils/article-text.js";
 import { imageAsDataURL } from "./image-data.js";
-import { mediumPicture } from "../../models/medium-mend.js";
+import { mediumById, mediumPicture } from "../../models/medium-mend.js";
 import { ArticleError, fetchPage } from "./page.js";
 import { articleHTMLToMarkdown, decodeEntities, metaContent } from "./article-html.js";
 
@@ -11,8 +11,8 @@ import { articleHTMLToMarkdown, decodeEntities, metaContent } from "./article-ht
 const FREEDIUM = "https://freedium-mirror.cfd/";
 
 /** A Medium story read through Freedium, shaped like fetchWeb()'s result. Throws ArticleError. */
-export async function fetchFreedium({ url }) {
-	const data = await fetchPage(FREEDIUM + url);
+export async function fetchFreedium({ id, url }) {
+	const data = await fetchPage(FREEDIUM + mediumById(id));
 	const doc = new DOMParser().parseFromString(data.html, "text/html");
 	const prose = doc.querySelector(".prose");
 	if (!prose || prose.textContent.trim().length < 200) throw new ArticleError("Freedium has no copy of that story", false);
@@ -58,7 +58,7 @@ export async function fetchFreedium({ url }) {
 const CONTENT_NS = "http://purl.org/rss/1.0/modules/content/";
 const DC_NS = "http://purl.org/dc/elements/1.1/";
 
-/** A Medium story from its feed, shaped like fetchWeb()'s result. Throws ArticleError. */
+/** A Medium story from its feed, shaped like fetchWeb()'s result; `partial` when the feed has only its start. Throws ArticleError. */
 export async function fetchMedium({ id, feed, url }) {
 	if (!feed) throw new ArticleError("That link has no Medium feed", true);
 	const data = await fetchPage(feed);
@@ -112,5 +112,6 @@ export async function fetchMedium({ id, feed, url }) {
 		publication,
 		publishedAt: isNaN(published) ? "" : published.toISOString(),
 		body,
+		partial: !full,
 	};
 }

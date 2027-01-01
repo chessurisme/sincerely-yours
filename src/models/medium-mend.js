@@ -8,6 +8,12 @@ export function mediumPicture(src) {
 	return m ? `https://miro.medium.com/v2/resize:fit:1400/${m[1]}` : src || "";
 }
 
+/**
+ * A story's address by its ID alone. Freedium doesn't know a publication's own
+ * address (uxdesign.cc/…), but finds the same story by this one.
+ */
+export const mediumById = (id) => `https://medium.com/p/${id}`;
+
 const BROKEN = /https:\/\/[a-z0-9.-]+\/img\/medium\/\d+\/[^\s)"]+/g;
 // A picture's caption in Markdown: ![alt](address "caption").
 const CAPTION = /(!\[[^\]]*\]\([^\s)]+ ")((?:[^"\\]|\\.)*)("\))/g;
