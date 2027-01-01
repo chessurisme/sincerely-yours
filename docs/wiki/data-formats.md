@@ -256,7 +256,7 @@ result ("ok" | "busy" | "failed" | "offline" | "off") }
 orbit: { on (false until turned on), name, bubble (the floating face shows), tell (notifications), look, color, extra, extraColors: { bow: "pink", … } }     names from models/orbit.js
 orbitChats: {
   chats: [{ id, changedAt (for merging), title, notes: ["…"],
-            turns: [{ id, who ("me" | "orbit"), text, at, cards?: [card IDs], replies?: [words to tap], kept? (the note it was kept in), alone? ("yes" | "talk": answered with no AI),
+            turns: [{ id, who ("me" | "orbit"), text, at, cards?: [card IDs], replies?: [words to tap], kept? (the note it was kept in), alone? ("yes" | "talk": answered with no AI), about? (words of the answer it replies to), hearted? (when),
                       offers?: [{ id, do, cards?, title?, text?, words?, tags?, day?, found?: [card IDs], homes?: { card ID: Index ID }, done? }] }],
             trashedAt? }],   newest first
   gone: { id: when it was deleted } }

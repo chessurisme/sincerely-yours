@@ -97,7 +97,11 @@ test("private and blocked cards never go, not even by their ID", () => {
 
 test("six pictures at most, each card's first before anyone's second", () => {
 	const pics = (...names) => note(names.join(), { body: names.map((n) => `![](https://x.test/${n}.png)`).join("\n") });
-	assert.deepEqual(picturesForOrbit([pics("a1", "a2", "a3", "a4", "a5", "a6", "a7"), pics("b1", "b2")]).map((s) => s.slice(15, 17)), ["a1", "b1", "a2", "b2", "a3", "a4"]);
+	assert.deepEqual(picturesForOrbit([pics("a1", "a2", "a3", "a4", "a5", "a6", "a7"), pics("b1", "b2")]).slice(0, 6).map((p) => p.src.slice(15, 17) + p.card), ["a10", "b11", "a20", "b21", "a30", "a40"]);
+	// An article's text says where each one sits.
+	const text = cardForOrbit(pics("a1", "a2"), new Map([["https://x.test/a1.png", "1"]])).text;
+	assert.match(text, /\[Picture 1\]\n\[A picture you were not given\]/);
+	assert.match(cardForOrbit(note("c", { body: '![A cup](https://x.test/c.png "Tea")' }), new Map([["https://x.test/c.png", "2 to 3"]])).text, /\[Picture 2 to 3: A cup\]/);
 });
 
 test("a chat waits in the Trash for thirty days: another device sees it there, and it can come back", () => {
@@ -166,6 +170,21 @@ test("an answer kept as a note is named by its question and links its cards", ()
 	assert.deepEqual(answerNote(all.chats[0], "a2", []), { title: "What is left for the trip?", body: "Answer 2" });
 	all = markKept(all, "c1", "a2", "note-9", at(20));
 	assert.equal(cleanChats(all).chats[0].turns[3].kept, "note-9");
+});
+
+import { heartedTurns, heartTurn, wholeAnswer } from "../src/models/orbit-chats.js";
+
+test("hearts are listed newest first, and not for a chat in the Trash", () => {
+	let all = addTurns(addTurns(cleanChats(null), "c1", pair(1, 0)), "c2", pair(2, 10));
+	all = heartTurn(heartTurn(all, "c2", "a2", true, at(20)), "c1", "a1", true, at(30));
+	assert.deepEqual(heartedTurns(cleanChats(all)).map((h) => h.turn.id), ["a1", "a2"]);
+	assert.deepEqual(heartedTurns(trashChat(all, "c1", at(40))).map((h) => h.turn.id), ["a2"]);
+	assert.deepEqual(heartedTurns(heartTurn(all, "c1", "a1", false, at(40))).map((h) => h.turn.id), ["a2"]);
+});
+
+test("a copied answer has its boxes too, without a card that is private now", () => {
+	const turn = { text: "Here.", offers: [{ do: "create", title: "Tea", text: "Two minutes" }, { do: "find", words: "tea", found: ["a", "b"] }] };
+	assert.equal(wholeAnswer(turn, (id) => (id === "a" ? "Green tea" : "")), "Here.\n\nTea\nTwo minutes\n\n- Green tea");
 });
 
 import { weekDue, weekOf, weekStarts } from "../src/models/orbit-week.js";

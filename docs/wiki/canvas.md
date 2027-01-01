@@ -79,9 +79,9 @@ Files: `views/canvas/viewer.js`, `styles/pages/canvas.css`
 
 ## Add a card
 
-- The cards drawer (the card button in the tools, Alt+C, or Add a card… in the "…") looks like the reader's Same Day tab: the cards with their own faces in two columns, last changed first, so a card is found by its look. The search box stays on top and follows the same rules as Cards (an ID and `on:<day>` too).
+- The cards drawer (the card button in the tools, Alt+C, or Add a card… in the "…") looks like the reader's Same Day tab: the cards with their own faces in two columns, last changed first, so a card is found by its look: the same edge, small words and height as on Cards, and a cut one fades out. The search box stays on top and follows the same rules as Cards (an ID and `on:<day>` too).
 - A tap (or Enter) adds the card to a row in the middle of the board, clear of the drawer. The next ones go beside it, left to right, as many as fit across (one on a phone), and a full row goes on below its tallest card (`models/canvas-spot.js: freeSpot`, tested; frames and lines don't count). The board slides up or down when the new card is out of view (`core.js: slideTo`). A mouse can drag a card to any spot. On a phone the drawer closes after a tap. The faces are `inert`: nothing in them can be tapped.
-- 24 cards are drawn at a time, more as the list nears its end. Each goes under the shorter column, by sizes a `ResizeObserver` gives before paint: asking for them one by one would freeze a big collection.
+- 24 cards are drawn at a time, more as the list nears its end. Each goes under the shorter column, by sizes a `ResizeObserver` gives before paint: asking for them one by one would freeze a big collection. A picture not read yet counts as an upright photo.
 - Design says how the card will look on the board. Compact shows the drawer as a plain list of names too, 80 at a time with Show more.
 
 Files: `controllers/canvas/drawer.js`, `views/canvas/card-wall.js` (Orbit's chat uses it too), `styles/components/card-wall.css`, `styles/pages/canvas-board.css`; test `tests/e2e/canvas-cards.spec.js`

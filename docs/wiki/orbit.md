@@ -19,7 +19,8 @@ A little Saturn that answers questions about a person's cards, finds them, and m
 
 ## How it moves (`views/orbit/alive.js`)
 
-- One clock drives every Orbit on the page, so drawing one again never makes its ring jump. Moves (`TIME` and `POSE`: turn around, spin the ring, peek-a-boo, hop, wiggle, wink, nod, sneeze, dizzy, yawn) start and end at the resting pose, with full rounds only. To add one, give it a time and a pose; `wide`, `tall`, `side` and `tip` squash, shift and lean it from its foot. The round face never spins its ring, since it has none.
+- One clock drives every Orbit on the page, so drawing one again never makes its ring jump. Moves (`TIME` and `POSE`: turn around, spin the ring, peek-a-boo, hop, hum, wink, nod, sneeze, dizzy, yawn) start and end at the resting pose, with full rounds only. To add one, give it a time and a pose; `wide`, `tall` and `tip` squash and lean it from its foot. The round face never spins its ring, since it has none.
+- **It never sways from side to side** (Kyle hates it). Instead it hums: a small bob, and notes that float up (`mascot.js: humNotes`). It makes no sound.
 - Moods: waiting (eyes wander, blink), thinking, answering (happy, 6 seconds), resting (asleep with z's; it can't be poked, its ring still turns).
 - While it thinks, its eyes follow the mouse, slowly (`look`). On a touch screen they wander by themselves. Sunglasses slide down its nose then, so the eyes show.
 - It is drawn inside a shadow root (`roomIn`). Without it every frame made the browser check the whole app's styles again (`:has()` rules), which took most of a slow computer's time. Keep it there.
@@ -28,7 +29,14 @@ A little Saturn that answers questions about a person's cards, finds them, and m
 ## The chat (`controllers/orbit/chat.js`, `views/orbit/chat.js`)
 
 - A small window on a computer, where a click outside closes it; the whole screen on a phone. What was typed and picked is kept for each chat until the app closes.
+- Under every answer stand icons with no words (`pieces.js: actsEl`; each has a name for screen readers and as a tip): heart, reply, save as a note, new chat with this answer, ask the AI instead (only when the device answered), copy.
+- **Hearts.** `hearted` on the message is when it was given, so it syncs with its chat. All chats has Hearts, a list of them, newest first; a tap goes to the answer in its chat, as far back as it is. Those of a chat in the Trash are left out.
+- **Reply** puts the answer's words over the box (`about` in the draft), and they go along with the message, over which they stay. A new chat with an answer starts the same way. A reply always goes to the AI, which alone can read what it is about. Only the answer's words are sent (2,000 letters), never the cards it found.
+- **Long pieces** (a list, quote or callout past 8 lines or 420 letters) have Show less, and the words of a new note begin short with Show more. Code is never cut. Judged by its words, not its size on the screen (`pieces.js: foldEl`). An opened list of cards has Show less too.
+- Long code keeps its Copy button at the top of the chat while it is scrolled. That needs `overflow: clip` on the code, since `hidden` would hold it.
+- **Full screen**, a button on a computer, for the window and the page alike. Escape makes it smaller first, and a click outside doesn't close it. From its page the panel moves to `body` meanwhile (`chat.js: setFull`).
 - + shows the cards as they look (the Canvas's `views/canvas/card-wall.js`). Words or an ID find one, and an ID typed in the message brings its card along. At most 7 cards in a chat and 6 pictures at once (`models/orbit-words.js`).
+- **Pictures, an article's too.** Most sites don't let a page read their pictures, so those come by way of the app's server (`link-cards/files.js: downloadFile`, used by `services/orbit.js: picturesOf`). Each card's first goes before any second, and one that can't be had leaves its place to the next. In the card's text, `[Picture 2: caption]` stands where the picture is, so Orbit knows which is which; one past the six is marked as not given.
 - The picker stays open: a tap picks a card or takes it off, and Done goes back. While an answer is coming, three dots stand where it will be and Send is Stop (`AbortController`): the message goes back in the box, but Google may have read it and it counts. A message that got no answer has Try again.
 - Under Orbit's name stands what the chat is about. Messages from other days have their day over them. A button goes to the newest message while it is out of sight, and the list of chats has a search from six chats on (`filterList`).
 - The newest 30 messages are drawn, then 30 more at a time (Show older messages). The cards drawn in the picker are let go when it closes, since they hold pictures.
@@ -59,7 +67,7 @@ Every message is read on the device first. One the app can answer with what it h
 - **Found nothing, or only by forgiving the spelling** (`sure: false`): the AI is asked, since it may know other words. When it can't be asked, what was found here is shown.
 - A summary and a picture's words are what the AI wrote on the card before. A card that has none goes to the AI.
 - The same boxes and the same rule as the AI's: every change waits for its button, and private and blocked cards are never found.
-- Its answers say "Answered on this device" (`alone` on the message), and the newest has Ask the AI instead, which sends the same question on (`chat.js: askAgain`).
+- Its answers have the Ask the AI instead icon (`alone` on the message), which sends the same question on (`chat.js: askAgain`).
 - While it rests the box still sends; what takes the AI goes back in the box with the time it wakes.
 - To teach it an ask: a sentence in `readAsk`, its answer in `answerAlone`, and in `tests/orbit-alone.test.js` both what it takes and a close one it must not.
 
@@ -69,12 +77,13 @@ These run on the device: nothing is sent, no message is used up, and they work w
 
 - **Find lost cards**, a button in a new chat while there are any. Here "lost" means in no Index (`is:unlisted`), which is wider than the search's `is:lost`; private cards, blocked ones and notes on a card are left out. At most 21 in a list, the ones with a home first, then the newest. An Index fits a card when it is about one of its tags, when half of its cards (two at least) share a tag with it, or when two or more of its closest cards are in it. Other and Pick an Index open the app's own sheet. Whether a card still needs a home is read from the Indexes each time, never stored. The AI can ask for the same list (`lost`).
 - **The weekly look back**, over a new chat: how many cards were saved in seven days, the tag most used on them, the older card (30 days or more) closest to a new one and why, and how many sit in no Index. It shows for a day from when it is first seen, or until Skip, then not for a week (`orbitWeek`, which syncs, so one device is enough). Never for a week with nothing saved.
-- **Keep as a note**, under an answer that has no box or quick replies. The note is named by the question (the chat's name when that was a word or two) and ends with links to the cards the chat had by then. The answer remembers its note (`kept`); once that note is deleted the button is back.
+- **Save as a note**, under every answer. What is in its boxes goes along, with links to the cards it found. The note is named by the question (the chat's name when that was a word or two) and ends with links to the cards the chat had by then. The answer remembers its note (`kept`); once that note is deleted the button is back.
 
 ## Chats and when one is done (`models/orbit-chats.js`)
 
 - One subject, one chat. The newest chat is the one going on until three hours pass or another starts; every other is under Done. Nothing is stored for this, and writing in a done chat makes it the newest again.
 - Orbit keeps short notes as the chat goes on. Each question takes along the notes, the last 6 messages and the chat's cards, not the whole chat.
+- The list of chats, the hearts and the Trash have each row in its own glass box, like a card in an Index's list. With nothing in them they show a drop of glass and two lines, like the app's own Trash page (`views/orbit/chat.js: emptyEl`).
 - Saved as the setting `orbitChats`. Two devices' chats are put together instead of the newer copy winning (`mergeChats`, used by `models/synced-settings.js`). A deleted chat waits 30 days in the chats' own Trash (`trashedAt`), where it can be restored or deleted for good. Then it leaves a mark, so another device drops it too.
 - Past 1.2 MB the person is asked to delete some, since a bigger setting would not sync.
 

@@ -200,6 +200,17 @@ export const sleepZs = (t) =>
 		})
 		.join("");
 
+/** Notes of a tune that float up by turns, over `t` from 0 to 1: none at its start or its end. */
+export const humNotes = (t) =>
+	[0, 1, 2, 3]
+		.map((i) => {
+			const a = (t - i * 0.18) / 0.44;
+			if (a <= 0 || a >= 1) return "";
+			const right = i % 2 ? -1 : 1;
+			return `<g transform="translate(${n1(100 + right * (52 + 18 * a) + 4 * Math.sin(a * 8))} ${n1(56 - 50 * a)}) scale(${n2(0.8 + 0.4 * a)})" opacity="${n2(Math.min(1, Math.sin(Math.PI * a) * 1.8))}"><ellipse cx="-4" cy="8" rx="4" ry="2.8" fill="#7f8fe8" transform="rotate(-20 -4 8)"/><path d="M0 7V-10q1 6 8 7"/></g>`;
+		})
+		.join("");
+
 // ---- What it wears ----
 // On top of the head (bow, flower), over the ears (phones), or on the face, turning with it.
 
@@ -275,7 +286,7 @@ export function drawOrbit({ kind, color, extra, extraColor, mood = "wait", round
 			? `<g fill="#fff" stroke="${INK}" stroke-opacity=".18" stroke-width="2"><circle cx="160" cy="34" r="6"/><circle cx="176" cy="24" r="7"/><circle cx="148" cy="46" r="4"/></g>`
 			: mood === "rest"
 			? `<g class="orbit__air" fill="none" stroke="#7f8fe8" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">${sleepZs(1.1)}</g>`
-			: "";
+			: `<g class="orbit__air" fill="none" stroke="#7f8fe8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"></g>`;
 	const hole = round ? "M34 102a66 66 0 0 1 132 0 66 66 0 0 1-132 0z" : `M-150-150H350V${HOLE}H192A92 9 0 0 1 8 ${HOLE}H-150z`;
 	const svg =
 		`<svg class="orbit" viewBox="${round ? "34 36 132 132" : "0 0 200 200"}" overflow="visible" aria-hidden="true" focusable="false"><defs><radialGradient id="${o.id}" gradientUnits="userSpaceOnUse" cx="76" cy="66" r="120"><stop offset="0" stop-color="${c.hi}"/><stop offset=".62" stop-color="${c.base}"/><stop offset="1" stop-color="${c.lo}"/></radialGradient><clipPath id="${o.id}h"><path d="${hole}"/></clipPath></defs>` +
